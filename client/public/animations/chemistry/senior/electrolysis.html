@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>电解池与原电池 · PhyitE</title>
+<style>
+  :root { --paper:#f4efe4; --card:#fbf8f1; --ink:#1e2638; --ink3:#7d8191; --c:#7a4f8c; --red:#b4472e; --blue:#2d5b8a; --gold:#b8913a; --green:#3e7e68; --rule:rgba(30,38,56,.15); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: grid; grid-template-columns: 1fr 300px; background: var(--paper); color: var(--ink);
+    font: 14px/1.6 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  canvas { width: 100%; height: 100%; display: block; }
+  .stage { position: relative; min-height: 0; }
+  aside { padding: 22px; border-left: 1px solid var(--rule); background: var(--card); overflow: auto; }
+  h2 { margin: 0 0 4px; font: 700 20px "Noto Serif SC", serif; }
+  .f { font: italic 18px "Cormorant Garamond", Georgia, serif; color: var(--c); margin-bottom: 12px; }
+  .rxn { margin-top: 10px; padding: 8px 12px; border-radius: 8px; background: rgba(122,79,140,.1); font-size: 13px; }
+  .rxn b { color: var(--c); }
+  .rxn div { display: flex; justify-content: space-between; gap: 8px; }
+  .row { display: flex; gap: 8px; margin-top: 14px; }
+  button { flex: 1; min-height: 36px; border: 1.5px solid var(--ink); border-radius: 99px; background: none; cursor: pointer; font: inherit; color: var(--ink); }
+  button.p { background: var(--ink); color: var(--paper); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .hint { margin-top: 14px; font-size: 12px; color: var(--ink3); }
+  @media (max-width: 700px) { body { grid-template-columns: 1fr; grid-template-rows: 56vh auto; } aside { border-left: 0; border-top: 1px solid var(--rule); } }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="stage"><canvas id="cv" role="img" aria-label="原电池与电解池对比动画：烧杯中阳离子移向阴极、阴离子移向阳极，导线上电子流动，原电池的锌电极溶解、铜电极增重，电解池的阴极析出铜、阳极产生氯气气泡">您的浏览器不支持 Canvas。离子在溶液中定向移动，电子经导线流动，电极发生氧化还原反应。</canvas></div>
+<aside>
+  <h2>电解池与原电池</h2>
+  <div class="f">galvanic ⇄ electrolytic</div>
+  <div class="row">
+    <button id="mG" class="p" type="button" aria-pressed="true">铜锌原电池</button>
+    <button id="mE" type="button" aria-pressed="false">电解 CuCl₂</button>
+  </div>
+  <div class="row"><button id="play" class="p" type="button" aria-pressed="true">暂停</button><button id="reset" type="button">重置</button></div>
+  <div class="rxn">
+    <div><b id="lL">负极 Zn</b><span id="rL">Zn − 2e⁻ = Zn²⁺（氧化）</span></div>
+    <div><b id="lR">正极 Cu</b><span id="rR">Cu²⁺ + 2e⁻ = Cu（还原）</span></div>
+    <div><b>电子流向</b><span id="rE">Zn → 导线 → Cu</span></div>
+  </div>
+  <p class="hint">原电池：自发的氧化还原反应把化学能转为电能，锌比铜活泼，Zn 失电子作负极，溶液中的 Cu²⁺ 在正极得电子析出，盐桥维持两边电中性。电解池：外接电源强迫离子放电，阴极仍发生还原（Cu²⁺ + 2e⁻ → Cu），阳极发生氧化（2Cl⁻ − 2e⁻ → Cl₂↑）。注意阴极永远对应还原反应，但在原电池中它叫正极。动画为示意：离子迁移速度、电极质量变化未按真实速率缩放。</p>
+</aside>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let W = 0, H = 0, dpr = 1, visible = !document.hidden;
+  let mode = 'G'; // G 原电池 / E 电解池
+  let running = !motionQuery?.matches, t = 0;
+  let beaker = { x: 0, y: 0, w: 0, h: 0 };
+  let ionL = [], ionR = [];  // 两个半区中的离子
+  let mZn = 1, mCu = 1;      // 电极质量（示意 0..1）
+  let bubbles = [];
+
+  function syncButtons() {
+    $('mG').setAttribute('aria-pressed', String(mode === 'G'));
+    $('mE').setAttribute('aria-pressed', String(mode === 'E'));
+    $('play').setAttribute('aria-pressed', String(running));
+    $('play').textContent = running ? '暂停' : '播放';
+  }
+  function setMode(m) {
+    mode = m; t = 0; mZn = 1; mCu = 1; bubbles = [];
+    seed();
+    if (m === 'G') {
+      $('lL').textContent = '负极 Zn'; $('rL').textContent = 'Zn − 2e⁻ = Zn²⁺（氧化）';
+      $('lR').textContent = '正极 Cu'; $('rR').textContent = 'Cu²⁺ + 2e⁻ = Cu（还原）';
+      $('rE').textContent = 'Zn → 导线 → Cu';
+    } else {
+      $('lL').textContent = '阴极（接电源−）'; $('rL').textContent = 'Cu²⁺ + 2e⁻ = Cu（还原）';
+      $('lR').textContent = '阳极（接电源+）'; $('rR').textContent = '2Cl⁻ − 2e⁻ = Cl₂↑（氧化）';
+      $('rE').textContent = '电源 − → 阴极 ｜ 阳极 → 电源 +';
+    }
+    syncButtons();
+  }
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = cv.getBoundingClientRect(); W = r.width; H = r.height;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    beaker = { x: W * 0.18, y: H * 0.3, w: W * 0.64, h: H * 0.6 };
+  }
+  function seed() {
+    ionL = []; ionR = []; bubbles = [];
+    for (let i = 0; i < 9; i++) {
+      ionL.push({ x: Math.random(), y: Math.random(), s: Math.random() * 7 });
+      ionR.push({ x: Math.random(), y: Math.random(), s: Math.random() * 7 });
+    }
+  }
+  function step(dt) {
+    t += dt;
+    // 离子迁移：G 模式 Cu²⁺→正极(右), Zn²⁺ 扩散; E 模式 Cu²⁺→阴极(左), Cl⁻→阳极(右)
+    const rate = 0.05;
+    for (const p of ionL) {
+      p.s += dt;
+      p.y += (p.y < 0.85 ? rate : -rate * 0.2) * dt * 6;
+      p.x += (mode === 'E' ? -0.05 : 0.03) * dt * (Math.sin(p.s) * 0.5 + 1);
+    }
+    for (const p of ionR) {
+      p.s += dt;
+      p.y += (p.y < 0.85 ? rate : -rate * 0.2) * dt * 6;
+      p.x += (mode === 'G' ? -0.04 : 0.06) * dt * (Math.cos(p.s) * 0.5 + 1);
+    }
+    for (const arr of [ionL, ionR]) for (const p of arr) {
+      p.x = Math.max(0.03, Math.min(0.97, p.x));
+      p.y = Math.max(0.05, Math.min(0.95, p.y));
+    }
+    // 电极质量与气泡
+    if (mode === 'G') {
+      mZn = Math.max(0.3, mZn - dt * 0.03);
+      mCu = Math.min(1.6, mCu + dt * 0.022);
+    } else {
+      mCu = Math.min(1.6, mCu + dt * 0.02);   // 阴极析出铜
+      if (Math.random() < dt * 6) bubbles.push({ x: 0.93 + Math.random() * 0.04, y: 0.9, r: 2 + Math.random() * 2.5, v: 26 + Math.random() * 20 });
+    }
+    for (const b2 of bubbles) { b2.y -= b2.v * dt / beaker.h; b2.x += Math.sin(t * 3 + b2.r) * 0.04 * dt; }
+    bubbles = bubbles.filter((b2) => b2.y > 0.05);
+  }
+  function electrode(x, w, mass, col) {
+    const h = beaker.h * 0.52 * Math.min(1.15, mass);
+    const y = beaker.y - beaker.h * 0.1;
+    ctx.fillStyle = col;
+    ctx.fillRect(x - w / 2, y, w, h);
+    ctx.strokeStyle = 'rgba(30,38,56,.8)'; ctx.lineWidth = 1.4;
+    ctx.strokeRect(x - w / 2, y, w, h);
+  }
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(122,79,140,.06)'; ctx.lineWidth = 1;
+    ctx.beginPath(); for (let x = 0; x < W; x += 26) { ctx.moveTo(x, 0); ctx.lineTo(x, H); } ctx.stroke();
+    const b2 = beaker;
+    // 导线（顶部）与电流方向箭头
+    const lx = b2.x + b2.w * 0.22, rx = b2.x + b2.w * 0.78;
+    const topY = b2.y - b2.h * 0.24;
+    ctx.strokeStyle = '#1e2638'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(lx, topY); ctx.lineTo(lx, b2.y - b2.h * 0.06);
+    ctx.moveTo(rx, topY); ctx.lineTo(rx, b2.y - b2.h * 0.06);
+    ctx.moveTo(lx, topY); ctx.lineTo(rx, topY);
+    ctx.stroke();
+    // 电源符号（电解池）或电流表圆（原电池）
+    const midX = (lx + rx) / 2;
+    if (mode === 'E') {
+      ctx.beginPath(); ctx.moveTo(midX - 16, topY); ctx.lineTo(midX + 16, topY); ctx.stroke();
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(midX - 7, topY - 10); ctx.lineTo(midX + 7, topY - 10); ctx.stroke(); // 长片 +
+      ctx.beginPath(); ctx.moveTo(midX - 5, topY + 9); ctx.lineTo(midX + 5, topY + 9); ctx.stroke();   // 短片 −
+      ctx.lineWidth = 2;
+      ctx.fillStyle = '#7d8191'; ctx.font = '13px "Noto Sans SC", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('−', midX - 26, topY + 4); ctx.fillText('+', midX + 26, topY + 4);
+    } else {
+      ctx.fillStyle = '#f4efe4';
+      ctx.beginPath(); ctx.arc(midX, topY, 15, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#1e2638'; ctx.beginPath(); ctx.arc(midX, topY, 15, 0, 7); ctx.stroke();
+      ctx.fillStyle = '#1e2638'; ctx.font = '600 12px "Cormorant Garamond", serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('V', midX, topY);
+    }
+    // 电子流动（虚线上的小圆点，方向随模式变化）
+    if (running) {
+      ctx.fillStyle = '#b8913a';
+      const eT = (t * 0.45) % 1;
+      const dirL = mode === 'G' ? 1 : -1;   // 导线段：G：左→右；E：外电路 电子 左（阴极）←右
+      for (let i = 0; i < 6; i++) {
+        const f = (eT + i / 6) % 1;
+        const x = lx + (rx - lx) * (dirL > 0 ? f : 1 - f);
+        ctx.beginPath(); ctx.arc(x, topY - 6, 2.4, 0, 7); ctx.fill();
+      }
+    }
+    // 烧杯与溶液
+    ctx.fillStyle = 'rgba(45,91,138,.08)';
+    ctx.beginPath(); ctx.roundRect(b2.x, b2.y, b2.w, b2.h, [4, 4, 14, 14]); ctx.fill();
+    ctx.strokeStyle = 'rgba(30,38,56,.7)'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.moveTo(b2.x, b2.y); ctx.lineTo(b2.x, b2.y + b2.h - 8); ctx.quadraticCurveTo(b2.x, b2.y + b2.h, b2.x + 8, b2.y + b2.h);
+    ctx.lineTo(b2.x + b2.w - 8, b2.y + b2.h); ctx.quadraticCurveTo(b2.x + b2.w, b2.y + b2.h, b2.x + b2.w, b2.y + b2.h - 8);
+    ctx.lineTo(b2.x + b2.w, b2.y); ctx.stroke();
+    // 液面
+    ctx.strokeStyle = 'rgba(45,91,138,.5)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(b2.x, b2.y + b2.h * 0.12); ctx.lineTo(b2.x + b2.w, b2.y + b2.h * 0.12); ctx.stroke();
+    // 盐桥（仅原电池）
+    if (mode === 'G') {
+      const sw = 26, sx = (b2.x + b2.w / 2 - sw / 2);
+      ctx.fillStyle = 'rgba(184,145,58,.25)';
+      ctx.beginPath(); ctx.roundRect(sx, b2.y - 26, sw, b2.h * 0.5, 8); ctx.fill();
+      ctx.strokeStyle = 'rgba(30,38,56,.55)'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.roundRect(sx, b2.y - 26, sw, b2.h * 0.5, 8); ctx.stroke();
+      ctx.fillStyle = '#8a6a22'; ctx.font = '11px "Noto Sans SC", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.fillText('盐桥', sx + sw / 2, b2.y - 30);
+    }
+    // 电极
+    const lw = 12;
+    electrode(lx, lw, mode === 'G' ? mZn : mCu, mode === 'G' ? '#8b9099' : '#b4472e'); // Zn 灰 / 阴极 Cu（析出变厚）
+    electrode(rx, lw, mode === 'G' ? mCu : 1, mode === 'G' ? '#b4472e' : '#5a5f6b');   // Cu / 石墨
+    // 电极标签
+    ctx.fillStyle = '#1e2638'; ctx.font = '600 13px "Noto Sans SC", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText(mode === 'G' ? 'Zn（负极）' : '阴极 Cu', lx, b2.y - b2.h * 0.1 - 26);
+    ctx.fillText(mode === 'G' ? 'Cu（正极）' : '阳极 C', rx, b2.y - b2.h * 0.1 - 26);
+    // 离子：左半区与右半区（偶数序号为阳离子，奇数为阴离子）
+    const drawIons = (arr, x0, x1, catCol, anCol) => {
+      arr.forEach((p, i) => {
+        const X = b2.x + (x0 + p.x * (x1 - x0)) * b2.w, Y = b2.y + b2.h * 0.16 + p.y * b2.h * 0.76;
+        const isCation = i % 2 === 0;
+        ctx.fillStyle = isCation ? catCol : anCol;
+        ctx.beginPath(); ctx.arc(X, Y, 4.4, 0, 7); ctx.fill();
+        ctx.fillStyle = 'rgba(251,248,241,.95)'; ctx.font = '600 7px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(isCation ? '+' : '−', X, Y + 0.5);
+      });
+    };
+    const blue = 'rgba(45,91,138,.8)', green = 'rgba(62,126,104,.85)';
+    if (mode === 'G') {
+      drawIons(ionL, 0.04, 0.38, blue, 'rgba(122,79,140,.55)');   // Cu²⁺ / SO₄²⁻
+      drawIons(ionR, 0.6, 0.96, 'rgba(122,79,140,.55)', 'rgba(122,79,140,.55)'); // Zn²⁺ / SO₄²⁻
+    } else {
+      drawIons(ionL, 0.04, 0.42, blue, green);
+      drawIons(ionR, 0.58, 0.96, blue, green);
+    }
+    // 氯气气泡（电解池阳极）
+    for (const bb of bubbles) {
+      const X = b2.x + bb.x * b2.w, Y = b2.y + b2.h * 0.14 + bb.y * b2.h * 0.8;
+      ctx.strokeStyle = 'rgba(62,126,104,.8)'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(X, Y, bb.r, 0, 7); ctx.stroke();
+    }
+    // 离子迁移说明
+    ctx.fillStyle = '#7d8191'; ctx.font = '12px "Noto Sans SC", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText(mode === 'G'
+      ? 'Cu²⁺ 移向正极得电子 · Zn²⁺ 进入溶液 · 盐桥离子补位'
+      : 'Cu²⁺ 移向阴极析出 Cu · Cl⁻ 移向阳极生成 Cl₂↑',
+      b2.x + b2.w / 2, b2.y + b2.h + 18);
+  }
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; // 首帧 rAF 时间戳可能早于脚本时刻，钳制非负
+    if (visible) {
+      if (running) step(dt);
+      draw();
+    }
+    requestAnimationFrame(loop);
+  }
+  $('mG').onclick = () => setMode('G');
+  $('mE').onclick = () => setMode('E');
+  $('play').onclick = () => { running = !running; syncButtons(); };
+  $('reset').onclick = () => setMode(mode);
+  document.addEventListener('visibilitychange', () => { visible = !document.hidden; last = performance.now(); });
+  motionQuery?.addEventListener?.('change', (ev) => { if (ev.matches) { running = false; syncButtons(); } });
+  window.addEventListener('resize', () => { resize(); });
+  resize(); seed(); syncButtons(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

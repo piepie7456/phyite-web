@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>杠杆的平衡条件 · PhyitE</title>
+<style>
+  :root { --paper:#f4efe4; --card:#fbf8f1; --ink:#1e2638; --ink3:#7d8191; --c:#2d5b8a; --red:#b4472e; --blue:#2d5b8a; --gold:#b8913a; --green:#3e7e68; --rule:rgba(30,38,56,.15); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: grid; grid-template-columns: 1fr 290px; background: var(--paper); color: var(--ink);
+    font: 14px/1.6 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+  .stage { position: relative; min-height: 0; }
+  aside { padding: 20px 22px; border-left: 1px solid var(--rule); background: var(--card); overflow: auto; }
+  h2 { margin: 0 0 4px; font: 700 20px "Noto Serif SC", serif; }
+  .f { font: italic 20px "Cormorant Garamond", Georgia, serif; color: var(--c); margin-bottom: 6px; }
+  label { display: block; margin: 12px 0 2px; color: #4a5164; }
+  label b { float: right; font: 600 16px "Cormorant Garamond", Georgia, serif; color: var(--ink); }
+  input[type=range] { width: 100%; accent-color: var(--c); }
+  .pre { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 14px; }
+  .pre button { height: 32px; font-size: 13px; padding: 0; border-radius: 8px; }
+  .row { display: flex; gap: 8px; margin-top: 14px; }
+  button { flex: 1; height: 36px; border: 1.5px solid var(--ink); border-radius: 99px; background: none; cursor: pointer; font: inherit; color: var(--ink); }
+  button.p { background: var(--ink); color: var(--paper); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .readout { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--rule); font: 16px "Cormorant Garamond", Georgia, serif; }
+  .readout div { display: flex; justify-content: space-between; gap: 8px; }
+  .readout span:last-child { font-weight: 600; text-align: right; }
+  .ok { color: var(--green); } .bad { color: var(--red); }
+  .hint { margin-top: 12px; font-size: 12px; color: var(--ink3); }
+  @media (max-width: 700px) { body { grid-template-columns: 1fr; grid-template-rows: 54vh auto; } aside { border-left: 0; border-top: 1px solid var(--rule); } }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="stage"><canvas id="cv" role="img" aria-label="杠杆平衡动画：横梁绕支点转动，左右各挂一个重物，可拖动重物与支点，平衡时横梁水平并高亮">您的浏览器不支持 Canvas。</canvas></div>
+<aside>
+  <h2>杠杆的平衡条件</h2>
+  <div class="f">F₁l₁ = F₂l₂</div>
+  <label for="m1">左侧重物质量 m₁ <b><span id="vm1"></span> kg</b></label><input id="m1" type="range" min="1" max="10" step="1" value="3" />
+  <label for="l1">左侧力臂 l₁ <b><span id="vl1"></span> 格</b></label><input id="l1" type="range" min="1" max="5" step="1" value="3" />
+  <label for="m2">右侧重物质量 m₂ <b><span id="vm2"></span> kg</b></label><input id="m2" type="range" min="1" max="10" step="1" value="2" />
+  <label for="l2">右侧力臂 l₂ <b><span id="vl2"></span> 格</b></label><input id="l2" type="range" min="1" max="5" step="1" value="3" />
+  <label for="pv">支点位置 <b><span id="vp"></span></b></label><input id="pv" type="range" min="-4" max="4" step="1" value="0" />
+  <div class="pre" id="pre" role="group" aria-label="预设杠杆"></div>
+  <div class="row"><button id="play" class="p" type="button" aria-pressed="true">暂停动画</button><button id="reset" type="button">重置</button></div>
+  <div class="readout">
+    <div><span>左侧 F₁l₁</span><span id="r1"></span></div>
+    <div><span>右侧 F₂l₂</span><span id="r2"></span></div>
+    <div><span>状态</span><span id="rs"></span></div>
+    <div><span>杠杆类型</span><span id="rk"></span></div>
+  </div>
+  <p class="hint">约定：g = 10 N/kg（实际约 9.8），重力 G = mg；横梁共 10 格，1 格 = 0.1 m，横梁自重忽略不计。把左侧 F₁ 视为动力、右侧 F₂ 视为阻力来分类。倾斜动画用带阻尼的简化转动（半隐式欧拉）示意，结论以力矩比较为准：倾斜时两侧力臂同乘 cosθ，大小关系不变。可拖动重物改变力臂，拖动底部三角形移动支点。</p>
+</aside>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const G = 10, LIM = 0.28;
+  const DEF = { p: 0, m1: 3, l1: 3, m2: 2, l2: 3 };
+  const PRE = [['省力杠杆', { p: 3, m1: 2, l1: 4, m2: 4, l2: 2 }], ['费力杠杆', { p: -1, m1: 4, l1: 2, m2: 2, l2: 4 }], ['等臂杠杆', { p: 0, m1: 3, l1: 3, m2: 3, l2: 3 }]];
+  const S = { ...DEF };
+  let W = 0, H = 0, dpr = 1, cell = 50, theta = 0, omega = 0, running = !motionQuery?.matches, visible = !document.hidden, last = performance.now(), drag = null;
+  const geo = () => ({ cx: W / 2, by: H * 0.36 });
+  const torque = () => ({ t1: S.m1 * G * S.l1 * 0.1, t2: S.m2 * G * S.l2 * 0.1 });
+  const balanced = () => S.m1 * S.l1 === S.m2 * S.l2;
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = cv.getBoundingClientRect(); W = r.width; H = r.height;
+    cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cell = Math.max(20, Math.min(62, (W - 70) / 11, H * 0.1));
+  }
+  function clampState() {
+    S.l1 = Math.max(1, Math.min(S.p + 5, S.l1)); S.l2 = Math.max(1, Math.min(5 - S.p, S.l2));
+  }
+  function update() {
+    clampState();
+    const L1 = $('l1'), L2 = $('l2');
+    L1.max = S.p + 5; L2.max = 5 - S.p;
+    $('m1').value = S.m1; $('m2').value = S.m2; L1.value = S.l1; L2.value = S.l2; $('pv').value = S.p;
+    $('vm1').textContent = S.m1; $('vm2').textContent = S.m2; $('vl1').textContent = S.l1; $('vl2').textContent = S.l2;
+    $('vp').textContent = S.p === 0 ? '中点' : (S.p < 0 ? '偏左 ' : '偏右 ') + Math.abs(S.p) + ' 格';
+    const { t1, t2 } = torque();
+    $('r1').textContent = t1.toFixed(1) + ' N·m'; $('r2').textContent = t2.toFixed(1) + ' N·m';
+    const b = balanced();
+    $('rs').textContent = b ? '平衡 ✓' : t1 > t2 ? '左端下沉' : '右端下沉'; $('rs').className = b ? 'ok' : 'bad';
+    $('rk').textContent = S.l1 === S.l2 ? '等臂（天平）' : S.l1 > S.l2 ? '省力（l₁ > l₂，费距离）' : '费力（l₁ < l₂，省距离）';
+  }
+  function syncPlay() { $('play').textContent = running ? '暂停动画' : '播放动画'; $('play').setAttribute('aria-pressed', String(running)); }
+  function setState(t) { Object.assign(S, t); theta = 0; omega = 0; update(); }
+
+  // 半隐式欧拉：θ'' = 1.2·(F₂l₂ − F₁l₁) − 3θ'；平衡时加回复项使横梁回到水平；θ 向右下为正
+  function step(dt) {
+    const net = S.m2 * S.l2 - S.m1 * S.l1;
+    const acc = net !== 0 ? 1.2 * net - 3 * omega : -9 * theta - 3.5 * omega;
+    omega += acc * dt; theta += omega * dt;
+    if (theta > LIM) { theta = LIM; omega = 0; } else if (theta < -LIM) { theta = -LIM; omega = 0; }
+  }
+  const pivotX = () => geo().cx + S.p * cell;
+  function attach(u) { // 梁上刻度 u（格，横梁中点为 0）对应的屏幕位置
+    const { by } = geo(), px = pivotX(), dx = geo().cx + u * cell - px;
+    return { x: px + dx * Math.cos(theta), y: by + dx * Math.sin(theta) };
+  }
+  function arrowLine(x1, x2, y, col) {
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke();
+    const d = Math.sign(x2 - x1) || 1;
+    [[x1, d], [x2, -d]].forEach(([x, s]) => { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + s * 8, y - 4); ctx.lineTo(x + s * 8, y + 4); ctx.closePath(); ctx.fill(); });
+  }
+  function weight(w, col, m, label) {
+    const a = attach(w.u), size = cell * (0.42 + 0.035 * m), hang = cell * 0.7;
+    ctx.strokeStyle = '#1e2638'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(a.x, a.y + hang); ctx.stroke();
+    ctx.fillStyle = col; ctx.fillRect(a.x - size / 2, a.y + hang, size, size);
+    ctx.strokeStyle = '#1e2638'; ctx.lineWidth = 1.5; ctx.strokeRect(a.x - size / 2, a.y + hang, size, size);
+    ctx.fillStyle = '#fbf8f1'; ctx.font = '600 ' + Math.max(11, cell * 0.28) + 'px "Cormorant Garamond", Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillText(m + ' kg', a.x, a.y + hang + size / 2 + 4);
+    ctx.fillStyle = '#1e2638'; ctx.font = 'italic ' + Math.max(12, cell * 0.3) + 'px "Cormorant Garamond", Georgia, serif';
+    ctx.fillText(label + ' = ' + m * G + ' N', a.x, a.y + hang + size + 16);
+    return { x: a.x, y: a.y + hang + size / 2, a, r: Math.max(size / 2, 20) };
+  }
+  let hit = [];
+  function draw() {
+    const { cx, by } = geo(), px = pivotX(), floor = H - 20, ok = balanced() && Math.abs(theta) < 0.01;
+    ctx.clearRect(0, 0, W, H); ctx.textAlign = 'left';
+    ctx.strokeStyle = 'rgba(45,91,138,.07)'; ctx.lineWidth = 1;
+    ctx.beginPath(); for (let x = 0; x < W; x += 24) { ctx.moveTo(x, 0); ctx.lineTo(x, H); } ctx.stroke();
+    ctx.beginPath(); for (let y = 0; y < H; y += 24) { ctx.moveTo(0, y); ctx.lineTo(W, y); } ctx.stroke();
+    ctx.strokeStyle = '#1e2638'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(10, floor); ctx.lineTo(W - 10, floor); ctx.stroke(); ctx.lineWidth = 1;
+    for (let x = 10; x < W - 20; x += 12) { ctx.beginPath(); ctx.moveTo(x + 9, floor); ctx.lineTo(x, floor + 8); ctx.stroke(); }
+    // 支点
+    const tw = cell * 0.5, th = floor - by - 2;
+    ctx.fillStyle = 'rgba(30,38,56,.12)'; ctx.strokeStyle = '#1e2638'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(px, by); ctx.lineTo(px - tw, by + Math.min(th, cell * 1.1)); ctx.lineTo(px + tw, by + Math.min(th, cell * 1.1)); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // 力臂标注（水平投影）
+    const A1 = attach(-S.l1 + S.p), A2 = attach(S.l2 + S.p), dy = by - cell * 1.45;
+    ctx.setLineDash([3, 4]); ctx.strokeStyle = 'rgba(30,38,56,.4)'; ctx.lineWidth = 1;
+    [[px, by], [A1.x, A1.y], [A2.x, A2.y]].forEach(([x, y]) => { ctx.beginPath(); ctx.moveTo(x, dy); ctx.lineTo(x, y); ctx.stroke(); }); ctx.setLineDash([]);
+    arrowLine(px - 1, A1.x, dy, '#2d5b8a'); arrowLine(px + 1, A2.x, dy, '#b4472e');
+    ctx.font = 'italic ' + Math.max(13, cell * 0.32) + 'px "Cormorant Garamond", Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = '#2d5b8a'; ctx.fillText('l₁ = ' + (S.l1 / 10).toFixed(1) + ' m', (px + A1.x) / 2, dy - 7);
+    ctx.fillStyle = '#b4472e'; ctx.fillText('l₂ = ' + (S.l2 / 10).toFixed(1) + ' m', (px + A2.x) / 2, dy - 7);
+    // 横梁
+    ctx.save(); ctx.translate(px, by); ctx.rotate(theta); ctx.translate(-px, -by);
+    if (ok) { ctx.shadowColor = 'rgba(62,126,104,.7)'; ctx.shadowBlur = 14; }
+    ctx.fillStyle = ok ? '#7fb39f' : '#d8c08a'; ctx.strokeStyle = ok ? '#3e7e68' : '#1e2638'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(cx - 5.3 * cell, by - 6, 10.6 * cell, 12, 4); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#1e2638'; ctx.lineWidth = 1;
+    for (let i = -5; i <= 5; i++) { ctx.beginPath(); ctx.moveTo(cx + i * cell, by - 6); ctx.lineTo(cx + i * cell, by - (i % 5 ? 2 : 0)); ctx.stroke(); }
+    ctx.restore();
+    ctx.fillStyle = '#1e2638'; ctx.beginPath(); ctx.arc(px, by, 4.5, 0, 7); ctx.fill();
+    // 重物
+    hit = [weight({ u: S.p - S.l1 }, '#2d5b8a', S.m1, 'F₁'), weight({ u: S.p + S.l2 }, '#b4472e', S.m2, 'F₂')];
+    // 文字
+    const { t1, t2 } = torque();
+    ctx.textAlign = 'left'; ctx.font = '600 17px "Cormorant Garamond", Georgia, serif';
+    ctx.fillStyle = '#2d5b8a'; ctx.fillText('F₁l₁ = ' + (S.m1 * G) + ' N × ' + (S.l1 / 10).toFixed(1) + ' m = ' + t1.toFixed(1) + ' N·m', 16, 26);
+    ctx.fillStyle = '#b4472e'; ctx.fillText('F₂l₂ = ' + (S.m2 * G) + ' N × ' + (S.l2 / 10).toFixed(1) + ' m = ' + t2.toFixed(1) + ' N·m', 16, 48);
+    if (ok) { ctx.fillStyle = '#3e7e68'; ctx.textAlign = 'center'; ctx.font = '700 20px "Noto Serif SC", serif'; ctx.fillText('平衡：F₁l₁ = F₂l₂', cx, H * 0.1 + 40); }
+    ctx.fillStyle = '#7d8191'; ctx.font = '12px "Noto Sans SC", sans-serif'; ctx.textAlign = 'right'; ctx.fillText('g = 10 N/kg，1 格 = 0.1 m', W - 14, H - 30);
+  }
+  function loop(now) {
+    if (!visible) { last = now; requestAnimationFrame(loop); return; }
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; // 首帧 rAF 时间戳可能早于脚本时刻，钳制非负
+    if (running) { for (let i = 0; i < 6; i++) step(dt / 6); }
+    else { const net = S.m2 * S.l2 - S.m1 * S.l1; theta = net === 0 ? 0 : net > 0 ? LIM : -LIM; omega = 0; }
+    draw(); requestAnimationFrame(loop);
+  }
+  function pos(e) { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  cv.addEventListener('pointerdown', (e) => {
+    const p = pos(e), { by } = geo();
+    const d = hit.map((h) => Math.hypot(p.x - h.x, p.y - h.y));
+    if (Math.min(...d) < Math.max(hit[0].r, 24) + 6) drag = d[0] <= d[1] ? 1 : 2;
+    else if (Math.abs(p.x - pivotX()) < cell * 0.7 && p.y > by && p.y < by + cell * 1.4) drag = 0;
+    if (drag !== null) cv.setPointerCapture(e.pointerId);
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (drag === null) return;
+    const p = pos(e), { by } = geo(), px = pivotX();
+    if (drag === 0) { S.p = Math.max(-4, Math.min(4, Math.round((p.x - geo().cx) / cell))); }
+    else {
+      const along = ((p.x - px) * Math.cos(theta) + (p.y - by) * Math.sin(theta)) / cell;
+      if (drag === 1) S.l1 = Math.round(-along); else S.l2 = Math.round(along);
+    }
+    update();
+  });
+  const end = () => { drag = null; };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  [['m1', 'm1'], ['l1', 'l1'], ['m2', 'm2'], ['l2', 'l2'], ['pv', 'p']].forEach(([id, k]) => $(id).addEventListener('input', () => { S[k] = +$(id).value; update(); }));
+  PRE.forEach(([name, st]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.onclick = () => setState(st); $('pre').appendChild(b); });
+  $('play').onclick = () => { running = !running; syncPlay(); };
+  $('reset').onclick = () => setState(DEF);
+  document.addEventListener('visibilitychange', () => { visible = !document.hidden; last = performance.now(); });
+  motionQuery?.addEventListener?.('change', (e) => { if (e.matches) { running = false; syncPlay(); } });
+  window.addEventListener('resize', resize);
+  resize(); update(); syncPlay(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

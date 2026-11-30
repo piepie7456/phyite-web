@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>动植物细胞的结构 · PhyitE</title>
+<style>
+  :root { --paper:#f4efe4; --card:#fbf8f1; --ink:#1e2638; --ink3:#7d8191; --c:#3e7e68; --red:#b4472e; --blue:#2d5b8a; --gold:#b8913a; --green:#3e7e68; --rule:rgba(30,38,56,.15); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: grid; grid-template-columns: 1fr 300px; background: var(--paper); color: var(--ink);
+    font: 14px/1.6 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  canvas { width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: pointer; }
+  .stage { position: relative; min-height: 0; }
+  aside { padding: 22px; border-left: 1px solid var(--rule); background: var(--card); overflow: auto; }
+  h2 { margin: 0 0 4px; font: 700 20px "Noto Serif SC", serif; }
+  .f { font: italic 17px "Cormorant Garamond", Georgia, serif; color: var(--c); margin-bottom: 12px; }
+  .row { display: flex; gap: 8px; margin-top: 12px; }
+  button { flex: 1; min-height: 34px; border: 1.5px solid var(--ink); border-radius: 99px; background: none; cursor: pointer; font: inherit; color: var(--ink); }
+  .row button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+  button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .organelles { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+  .organelles button { flex: none; min-height: 30px; padding: 2px 13px; font-size: 13px; border-radius: 999px; }
+  .organelles button[aria-pressed=true] { background: var(--green); border-color: var(--green); color: var(--paper); }
+  .info { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper); min-height: 96px; }
+  .info h3 { margin: 0 0 6px; font: 700 16px "Noto Serif SC", serif; color: var(--c); }
+  .info p { margin: 0; font-size: 13.5px; color: #4a5164; }
+  .hint { margin-top: 12px; font-size: 12px; color: var(--ink3); }
+  @media (max-width: 700px) { body { grid-template-columns: 1fr; grid-template-rows: 56vh auto; } aside { border-left: 0; border-top: 1px solid var(--rule); } }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="stage"><canvas id="cv" role="img" aria-label="动植物细胞结构图：可点击细胞器查看名称与功能；动物细胞为圆形、有中心体与溶酶体，植物细胞有细胞壁、大液泡与叶绿体；共用结构有细胞膜、细胞核、线粒体、核糖体、内质网与高尔基体">您的浏览器不支持 Canvas。点击图中细胞器可查看名称与功能说明。</canvas></div>
+<aside>
+  <h2>动植物细胞的结构</h2>
+  <div class="f">animal ⇄ plant cell</div>
+  <div class="row">
+    <button id="mA" class="p" type="button" aria-pressed="true">动物细胞</button>
+    <button id="mP" type="button" aria-pressed="false">植物细胞</button>
+  </div>
+  <div class="organelles" id="orgs" role="group" aria-label="细胞器列表"></div>
+  <div class="info" id="info" aria-live="polite">
+    <h3>点选细胞器</h3>
+    <p>点击左侧图中的细胞器，或使用上方按钮查看它们的结构与功能。</p>
+  </div>
+  <p class="hint">动物细胞与植物细胞的共同点：细胞膜、细胞质、细胞核、线粒体、核糖体、内质网、高尔基体。植物细胞特有：细胞壁、叶绿体、（成熟细胞的）大液泡；动物细胞特有：中心体（溶酶体也以动物细胞为主）。示意图为手绘风格，大小与位置不代表真实比例。</p>
+</aside>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const SERIF = '600 13px "Noto Serif SC", serif';
+  let W = 0, H = 0, dpr = 1, visible = !document.hidden;
+  let mode = 'A', sel = null, t = 0;
+  const wob = motionQuery?.matches ? 0 : 1; // 减弱动效时不浮动
+
+  // —— 细胞器小绘图 ——
+  const P = {
+    membrane(g, x, y, rx, ry) {
+      g.strokeStyle = 'rgba(30,38,56,.85)'; g.lineWidth = 2.4;
+      g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.stroke();
+      g.strokeStyle = 'rgba(45,91,138,.55)'; g.lineWidth = 1.2;
+      g.beginPath(); g.ellipse(x, y, rx - 4, ry - 4, 0, 0, 7); g.stroke();
+    },
+    wall(g, x, y, rx, ry) {
+      g.strokeStyle = 'rgba(62,126,104,.9)'; g.lineWidth = 7;
+      g.beginPath(); g.roundRect(x - rx, y - ry, rx * 2, ry * 2, 18); g.stroke();
+      g.strokeStyle = 'rgba(30,38,56,.75)'; g.lineWidth = 1.6;
+      g.beginPath(); g.roundRect(x - rx - 5, y - ry - 5, rx * 2 + 10, ry * 2 + 10, 20); g.stroke();
+    },
+    nucleus(g, x, y, rx, ry, tt) {
+      g.fillStyle = 'rgba(122,79,140,.28)';
+      g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(122,79,140,.85)'; g.lineWidth = 2;
+      g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.stroke();
+      // 染色质
+      g.strokeStyle = 'rgba(122,79,140,.5)'; g.lineWidth = 1.4;
+      for (let i = 0; i < 4; i++) {
+        const a = tt * 0.3 + i * 1.7;
+        g.beginPath();
+        g.ellipse(x + Math.cos(a) * rx * 0.3, y + Math.sin(a) * ry * 0.3, rx * 0.32, ry * 0.24, a, 0, 7);
+        g.stroke();
+      }
+      // 核仁
+      g.fillStyle = 'rgba(122,79,140,.75)';
+      g.beginPath(); g.arc(x + rx * 0.25, y - ry * 0.2, Math.min(rx, ry) * 0.22, 0, 7); g.fill();
+    },
+    mito(g, x, y, rx, ry, tt) {
+      g.fillStyle = 'rgba(180,71,46,.22)';
+      g.beginPath(); g.ellipse(x, y, rx, ry, 0.5, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(180,71,46,.9)'; g.lineWidth = 2;
+      g.beginPath(); g.ellipse(x, y, rx, ry, 0.5, 0, 7); g.stroke();
+      // 内膜（嵴）波浪
+      g.lineWidth = 1.3;
+      g.beginPath();
+      for (let i = 0; i <= 6; i++) {
+        const f = i / 6, px = x + (f - 0.5) * rx * 1.5, py = y + (f - 0.5) * ry * 1.5;
+        const w = Math.sin(f * 12 + tt * 1.4) * ry * 0.24;
+        i ? g.lineTo(px + w, py - w) : g.moveTo(px + w, py - w);
+      }
+      g.stroke();
+    },
+    chloro(g, x, y, rx, ry, tt) {
+      g.save(); g.translate(x, y); g.rotate(-0.5 + Math.sin(tt * 0.5) * 0.08);
+      g.fillStyle = 'rgba(62,126,104,.4)';
+      g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(62,126,104,.95)'; g.lineWidth = 2;
+      g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 7); g.stroke();
+      // 基粒
+      g.fillStyle = 'rgba(46,94,78,.8)';
+      for (let i = -1; i <= 1; i++) for (let j = 0; j < 3; j++) {
+        g.beginPath(); g.arc(i * rx * 0.42, (j - 1) * ry * 0.4, 2.2, 0, 7); g.fill();
+      }
+      g.restore();
+    },
+    golgi(g, x, y, s, tt) {
+      g.strokeStyle = 'rgba(184,145,58,.95)'; g.lineWidth = 2;
+      for (let i = 0; i < 4; i++) {
+        g.beginPath();
+        g.arc(x, y + i * s * 0.32 - s * 0.48, s * (0.85 - i * 0.12), 0.5, 2.9);
+        g.stroke();
+      }
+    },
+    er(g, x, y, rx, tt) {
+      g.strokeStyle = 'rgba(45,91,138,.75)'; g.lineWidth = 1.8;
+      for (let i = 0; i < 3; i++) {
+        g.beginPath();
+        for (let f = 0; f <= 1.001; f += 0.05) {
+          const px = x - rx + f * rx * 2, py = y + i * 9 - 9 + Math.sin(f * 9 + i + tt) * 4.5;
+          f ? g.lineTo(px, py) : g.moveTo(px, py);
+        }
+        g.stroke();
+      }
+    },
+    lyso(g, x, y, r, tt) {
+      g.fillStyle = 'rgba(45,91,138,.25)';
+      g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(45,91,138,.9)'; g.lineWidth = 1.8;
+      g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
+      g.fillStyle = 'rgba(45,91,138,.7)';
+      for (let i = 0; i < 4; i++) {
+        const a = tt * 0.6 + i * 1.57;
+        g.beginPath(); g.arc(x + Math.cos(a) * r * 0.4, y + Math.sin(a) * r * 0.4, 1.5, 0, 7); g.fill();
+      }
+    },
+    centro(g, x, y, tt) {
+      g.strokeStyle = 'rgba(30,38,56,.9)'; g.lineWidth = 2;
+      g.save(); g.translate(x, y); g.rotate(tt * 0.2);
+      g.strokeRect(-7, -7, 8, 8);
+      g.translate(9, 5); g.rotate(0.8);
+      g.strokeRect(-5, -5, 7, 7);
+      g.restore();
+    },
+    vacuole(g, x, y, rx, ry, tt) {
+      g.fillStyle = 'rgba(122,79,140,.14)';
+      g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(122,79,140,.7)'; g.lineWidth = 2;
+      g.beginPath(); g.ellipse(x, y + Math.sin(tt * 0.7) * 1.5, rx, ry, 0, 0, 7); g.stroke();
+      g.strokeStyle = 'rgba(122,79,140,.35)'; g.lineWidth = 1;
+      g.beginPath(); g.ellipse(x - rx * 0.2, y - ry * 0.25, rx * 0.4, ry * 0.3, 0.4, 0, 7); g.stroke();
+    },
+    ribo(g, pts, tt) {
+      g.fillStyle = 'rgba(30,38,56,.65)';
+      pts.forEach(([x, y], i) => {
+        const a = tt * 0.8 + i;
+        g.beginPath(); g.arc(x + Math.sin(a) * 1.4, y + Math.cos(a * 0.7) * 1.4, 1.9, 0, 7); g.fill();
+      });
+    },
+  };
+
+  // 布局定义：坐标为相对画布的分数，hit 为椭圆半径（相对较短边）
+  let defs = [];
+  function buildDefs() {
+    const cx = 0.5, cy = 0.52;
+    const common = (rx, ry) => [
+      { id: 'nucleus', name: '细胞核', hit: 0.16, cy2: [cx - 0.09, cy - 0.06] },
+      { id: 'mito1', name: '线粒体', hit: 0.1, cy2: [cx + 0.22, cy - 0.2] },
+      { id: 'mito2', name: '线粒体', hit: 0.1, cy2: [cx - 0.26, cy + 0.2] },
+      { id: 'golgi', name: '高尔基体', hit: 0.1, cy2: [cx + 0.2, cy + 0.18] },
+      { id: 'er', name: '内质网', hit: 0.11, cy2: [cx - 0.18, cy - 0.24] },
+      { id: 'ribo', name: '核糖体', hit: 0.08, cy2: [cx + 0.05, cy + 0.3] },
+      { id: 'cytoplasm', name: '细胞质', hit: 0.5, cy2: [cx + 0.3, cy + 0.34], z: -1 },
+      { id: 'membrane', name: '细胞膜', hit: 0.55, cy2: [cx, cy], z: -2 },
+    ];
+    if (mode === 'A') {
+      defs = [
+        ...common(),
+        { id: 'lyso1', name: '溶酶体', hit: 0.065, cy2: [cx + 0.05, cy - 0.28] },
+        { id: 'lyso2', name: '溶酶体', hit: 0.06, cy2: [cx - 0.05, cy + 0.13] },
+        { id: 'centro', name: '中心体', hit: 0.06, cy2: [cx + 0.1, cy - 0.05] },
+      ];
+    } else {
+      // 植物模式：重新排布部分细胞器避免与液泡/叶绿体重叠
+      const moved = ['golgi', 'mito1', 'mito2', 'er', 'ribo'];
+      defs = [
+        { id: 'wall', name: '细胞壁', hit: 0.56, cy2: [cx, cy], z: -3 },
+        ...common().filter((d) => !moved.includes(d.id)),
+        { id: 'vacuole', name: '液泡', hit: 0.2, cy2: [cx + 0.02, cy + 0.05], z: -0.5 },
+        { id: 'golgi', name: '高尔基体', hit: 0.1, cy2: [cx + 0.26, cy + 0.08] },
+        { id: 'mito1', name: '线粒体', hit: 0.1, cy2: [cx + 0.1, cy - 0.3] },
+        { id: 'mito2', name: '线粒体', hit: 0.1, cy2: [cx - 0.32, cy + 0.05] },
+        { id: 'er', name: '内质网', hit: 0.11, cy2: [cx - 0.2, cy - 0.26] },
+        { id: 'ribo', name: '核糖体', hit: 0.08, cy2: [cx + 0.05, cy + 0.32] },
+        { id: 'chloro1', name: '叶绿体', hit: 0.09, cy2: [cx - 0.3, cy - 0.16] },
+        { id: 'chloro2', name: '叶绿体', hit: 0.09, cy2: [cx + 0.3, cy - 0.12] },
+        { id: 'chloro3', name: '叶绿体', hit: 0.09, cy2: [cx - 0.24, cy + 0.32] },
+        { id: 'chloro4', name: '叶绿体', hit: 0.09, cy2: [cx + 0.22, cy + 0.34] },
+      ];
+    }
+    // z 小的先画（细胞壁最外层最先画，细胞器最后画在最上层）
+    defs.sort((a, b2) => (a.z ?? 0) - (b2.z ?? 0));
+  }
+  const INFO = {
+    membrane: ['细胞膜', '细胞的边界，由磷脂双分子层构成，控制物质进出细胞，维持细胞内部环境的相对稳定。'],
+    wall: ['细胞壁', '植物细胞最外层的纤维素支架，全透性，起支持与保护作用，使植物细胞有一定的形状。'],
+    cytoplasm: ['细胞质', '细胞器悬浮其中的胶质环境（细胞质基质），许多代谢反应在这里进行，是活细胞的生命舞台。'],
+    nucleus: ['细胞核', '遗传信息库，内含染色质（DNA），是细胞代谢和遗传的控制中心；核仁与某种 RNA 及核糖体的形成有关。'],
+    mito1: ['线粒体', '有氧呼吸的主要场所，把有机物中的化学能转化为细胞可直接利用的能量，被称为「动力车间」。双层膜，内膜向内折叠形成嵴。'],
+    mito2: ['线粒体', '有氧呼吸的主要场所，把有机物中的化学能转化为细胞可直接利用的能量，被称为「动力车间」。双层膜，内膜向内折叠形成嵴。'],
+    ribo: ['核糖体', '合成蛋白质的场所，有的游离在细胞质中，有的附着在内质网上。无膜结构的小颗粒。'],
+    er: ['内质网', '由膜连接而成的网状通道，与蛋白质、脂质的合成与运输有关；附着核糖体的部分称粗面内质网。'],
+    golgi: ['高尔基体', '对来自内质网的蛋白质进行加工、分类与包装的「发送站」，植物细胞中与细胞壁的形成有关。'],
+    lyso1: ['溶酶体', '「消化车间」，内含多种水解酶，能分解衰老、损伤的细胞器，吞噬并杀死侵入细胞的病毒或病菌。'],
+    lyso2: ['溶酶体', '「消化车间」，内含多种水解酶，能分解衰老、损伤的细胞器，吞噬并杀死侵入细胞的病毒或病菌。'],
+    centro: ['中心体', '动物和低等植物细胞特有，由两个互相垂直排列的中心粒组成，细胞分裂时发出星射线形成纺锤体。'],
+    chloro1: ['叶绿体', '绿色植物进行光合作用的场所，把光能转化为化学能。双层膜，内有类囊体堆叠成的基粒。'],
+    chloro2: ['叶绿体', '绿色植物进行光合作用的场所，把光能转化为化学能。双层膜，内有类囊体堆叠成的基粒。'],
+    chloro3: ['叶绿体', '绿色植物进行光合作用的场所，把光能转化为化学能。双层膜，内有类囊体堆叠成的基粒。'],
+    chloro4: ['叶绿体', '绿色植物进行光合作用的场所，把光能转化为化学能。双层膜，内有类囊体堆叠成的基粒。'],
+    vacuole: ['液泡', '成熟植物细胞中占据大部分体积的大液泡，内含细胞液（糖类、无机盐、色素等），调节渗透压，使细胞保持挺立。'],
+  };
+
+  function syncButtons() {
+    $('mA').setAttribute('aria-pressed', String(mode === 'A'));
+    $('mP').setAttribute('aria-pressed', String(mode === 'P'));
+    const wrap = $('orgs');
+    wrap.innerHTML = '';
+    const seen = new Set();
+    for (const d of defs) {
+      if (seen.has(d.name) || d.id === 'cytoplasm' || d.id === 'membrane' || d.id === 'wall') continue;
+      seen.add(d.name);
+      const b2 = document.createElement('button');
+      b2.type = 'button'; b2.textContent = d.name;
+      b2.setAttribute('aria-pressed', String(sel && INFO[sel][0] === d.name));
+      b2.onclick = () => { sel = defs.find((q) => q.name === d.name).id; showInfo(); };
+      wrap.appendChild(b2);
+    }
+  }
+  function showInfo() {
+    const [name, desc] = sel ? INFO[sel] : ['点选细胞器', '点击左侧图中的细胞器，或使用上方按钮查看它们的结构与功能。'];
+    $('info').innerHTML = `<h3></h3><p></p>`;
+    $('info').querySelector('h3').textContent = name;
+    $('info').querySelector('p').textContent = desc;
+    syncButtons();
+  }
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = cv.getBoundingClientRect(); W = r.width; H = r.height;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function geo(d) {
+    const m = Math.min(W, H);
+    const wobx = Math.sin(t * 0.9 + d.cy2[0] * 8) * 2.4 * wob;
+    const woby = Math.cos(t * 0.7 + d.cy2[1] * 8) * 2.4 * wob;
+    return { x: d.cy2[0] * W + wobx, y: d.cy2[1] * H + woby, r: d.hit * m };
+  }
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(62,126,104,.07)'; ctx.lineWidth = 1;
+    ctx.beginPath(); for (let x = 0; x < W; x += 26) { ctx.moveTo(x, 0); ctx.lineTo(x, H); } ctx.stroke();
+    const m = Math.min(W, H);
+    const cx = W * 0.5, cy = H * 0.52, rx = m * 0.42, ry = m * 0.4;
+    // 背景：细胞质
+    ctx.fillStyle = 'rgba(62,126,104,.08)';
+    if (mode === 'A') { ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, 7); ctx.fill(); }
+    else { ctx.beginPath(); ctx.roundRect(cx - rx, cy - ry, rx * 2, ry * 2, 18); ctx.fill(); }
+    // 各细胞器（按 z 序绘制，z 小的先画）
+    for (const d of defs) {
+      const { x, y, r } = geo(d);
+      switch (d.id) {
+        case 'wall': P.wall(ctx, x, y, rx, ry); break;
+        case 'membrane': P.membrane(ctx, x, y, rx - (mode === 'P' ? 8 : 0), ry - (mode === 'P' ? 8 : 0)); break;
+        case 'nucleus': P.nucleus(ctx, x, y, m * 0.15, m * 0.13, t); break;
+        case 'mito1': case 'mito2': P.mito(ctx, x, y, m * 0.075, m * 0.042, t); break;
+        case 'chloro1': case 'chloro2': case 'chloro3': case 'chloro4': P.chloro(ctx, x, y, m * 0.055, m * 0.033, t); break;
+        case 'golgi': P.golgi(ctx, x, y, m * 0.07, t); break;
+        case 'er': P.er(ctx, x, y, m * 0.1, t); break;
+        case 'lyso1': case 'lyso2': P.lyso(ctx, x, y, m * 0.035, t); break;
+        case 'centro': P.centro(ctx, x, y, t); break;
+        case 'vacuole': P.vacuole(ctx, x, y, m * 0.17, m * 0.13, t); break;
+        case 'ribo': P.ribo(ctx, [[x - 10, y], [x + 4, y + 6], [x + 12, y - 5], [x - 3, y - 8], [x + 18, y + 4]], t); break;
+      }
+    }
+    // 选中高亮
+    if (sel) {
+      const d = defs.find((q) => q.id === sel);
+      if (d) {
+        const { x, y, r } = geo(d);
+        const rr = Math.max(14, r * (1 + 0.06 * Math.sin(t * 3) * wob));
+        ctx.strokeStyle = '#b8913a'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+        ctx.beginPath(); ctx.ellipse(x, y, rr * 1.25, rr, 0, 0, 7); ctx.stroke();
+        ctx.setLineDash([]);
+        // 名称标签
+        ctx.font = SERIF; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        const tw = ctx.measureText(d.name).width;
+        const ly = y - rr - 10;
+        ctx.fillStyle = 'rgba(251,248,241,.92)';
+        ctx.beginPath(); ctx.roundRect(x - tw / 2 - 8, ly - 16, tw + 16, 20, 6); ctx.fill();
+        ctx.strokeStyle = 'rgba(184,145,58,.8)'; ctx.lineWidth = 1.2; ctx.stroke();
+        ctx.fillStyle = '#8a6a22'; ctx.fillText(d.name, x, ly + 1);
+      }
+    }
+    // 标题提示
+    ctx.fillStyle = '#7d8191'; ctx.font = '12px "Noto Sans SC", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText(mode === 'A' ? '动物细胞（点击结构查看说明）' : '植物细胞（点击结构查看说明）', 12, 10);
+  }
+  function hitTest(mx, my) {
+    // 从 z 高（后画）到 z 低查找
+    for (let i = defs.length - 1; i >= 0; i--) {
+      const d = defs[i];
+      if (d.id === 'wall' || d.id === 'membrane') {
+        // 边界结构：命中其椭圆环（外沿附近）才算
+        const { x, y, r } = geo(d);
+        const rr = d.id === 'wall' ? m0() * 0.44 : m0() * 0.42;
+        const dd = Math.hypot((mx - x) / rr, (my - y) / (rr * 0.95));
+        if (dd > 0.86 && dd < 1.1) return d;
+        continue;
+      }
+      const { x, y, r } = geo(d);
+      const ex = (mx - x) / (r * 1.25), ey = (my - y) / r;
+      if (ex * ex + ey * ey <= 1) return d;
+    }
+    return null;
+  }
+  const m0 = () => Math.min(W, H);
+  cv.addEventListener('pointerdown', (e) => {
+    const r = cv.getBoundingClientRect();
+    const d = hitTest(e.clientX - r.left, e.clientY - r.top);
+    sel = d ? d.id : null;
+    showInfo();
+  });
+  function setMode(m2) {
+    mode = m2; sel = null; buildDefs(); showInfo(); syncButtons();
+    $('mA').setAttribute('aria-pressed', String(mode === 'A'));
+    $('mP').setAttribute('aria-pressed', String(mode === 'P'));
+  }
+  $('mA').onclick = () => setMode('A');
+  $('mP').onclick = () => setMode('P');
+  document.addEventListener('visibilitychange', () => { visible = !document.hidden; });
+  window.addEventListener('resize', resize);
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; // 首帧 rAF 时间戳可能早于脚本时刻，钳制非负
+    if (visible) { t += dt; draw(); }
+    requestAnimationFrame(loop);
+  }
+  resize(); buildDefs(); showInfo(); syncButtons(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

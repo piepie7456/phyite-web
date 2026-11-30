@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="64" height="64" role="img" aria-label="PhyitE">
+  <title>PhyitE</title>
+  <circle cx="60" cy="60" r="58" fill="#F4EFE4"/>
+  <g transform="translate(60 60) scale(1.04) translate(-60 -60)">
+    <circle cx="60" cy="60" r="55.5" fill="none" stroke="#1E2638" stroke-width="1.6"/>
+    <circle cx="60" cy="60" r="49.5" fill="none" stroke="#1E2638" stroke-width="1.1"/>
+    <path d="M29.55 63.11 A35 11.5 -22 0 1 94.45 36.89" fill="none" stroke="#B4472E" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M43.5 33 V19.5" stroke="#1E2638" stroke-width="1.4" stroke-linecap="round"/><path d="M40.2 23.4 L43.5 18.4 L46.8 23.4" fill="none" stroke="#1E2638" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path fill="#1E2638" fill-rule="evenodd" d="M34.5 33 H61 C80 33 87.5 41.2 87.5 49.6 C87.5 58.6 79.5 66.4 61.5 66.4 H47.6 V81.2 C47.6 83.2 49.4 84 53.5 84.2 V86 H33.5 V84.2 C37.6 84 39.4 83.2 39.4 81.2 V37.8 C39.4 35.8 38 35 34.5 34.8 Z M47.6 37.8 V61.6 H59.2 C72.4 61.6 77.4 56.6 77.4 49.6 C77.4 42.6 72.4 37.8 59.2 37.8 Z"/>
+    <path d="M94.45 36.89 A35 11.5 -22 0 1 29.55 63.11" fill="none" stroke="#B4472E" stroke-width="1.5" stroke-linecap="round"/>
+    <circle cx="78.58" cy="33.53" r="5.6" fill="#F4EFE4"/>
+    <circle cx="78.58" cy="33.53" r="3.9" fill="#B8913A"/>
+  </g>
+</svg>

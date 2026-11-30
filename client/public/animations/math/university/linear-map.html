@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>线性变换与特征向量 · PhyitE</title>
+<style>
+  :root { --paper:#f4efe4; --card:#fbf8f1; --ink:#1e2638; --ink3:#7d8191; --c:#b4472e; --red:#b4472e; --blue:#2d5b8a; --gold:#b8913a; --green:#3e7e68; --rule:rgba(30,38,56,.15); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: grid; grid-template-columns: 1fr 300px; background: var(--paper); color: var(--ink);
+    font: 14px/1.6 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+  .stage { position: relative; min-height: 0; }
+  aside { padding: 20px 22px; border-left: 1px solid var(--rule); background: var(--card); overflow: auto; }
+  h2 { margin: 0 0 4px; font: 700 20px "Noto Serif SC", serif; }
+  .f { font: italic 18px "Cormorant Garamond", Georgia, serif; color: var(--c); margin-bottom: 8px; }
+  .sl { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+  label { display: block; margin: 10px 0 0; color: #4a5164; }
+  label b { float: right; font: 600 16px "Cormorant Garamond", Georgia, serif; color: var(--ink); }
+  input[type=range] { width: 100%; accent-color: var(--c); }
+  .pre { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-top: 14px; }
+  .pre button { height: 30px; font-size: 13px; padding: 0; border-radius: 8px; }
+  .row { display: flex; gap: 8px; margin-top: 12px; }
+  button { flex: 1; height: 36px; border: 1.5px solid var(--ink); border-radius: 99px; background: none; cursor: pointer; font: inherit; color: var(--ink); }
+  button.p, button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .readout { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--rule); font: 16px "Cormorant Garamond", Georgia, serif; }
+  .readout div { display: flex; justify-content: space-between; gap: 8px; }
+  .readout span:last-child { font-weight: 600; text-align: right; }
+  .note { margin-top: 8px; font-size: 13px; color: var(--green); min-height: 40px; }
+  .hint { margin-top: 10px; font-size: 12px; color: var(--ink3); }
+  @media (max-width: 700px) { body { grid-template-columns: 1fr; grid-template-rows: 54vh auto; } aside { border-left: 0; border-top: 1px solid var(--rule); } }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="stage"><canvas id="cv" role="img" aria-label="线性变换动画：网格、单位正方形与单位圆随 2×2 矩阵变形，可拖动红色与绿色基向量端点，实特征值时显示特征直线">您的浏览器不支持 Canvas。</canvas></div>
+<aside>
+  <h2>线性变换与特征向量</h2>
+  <div class="f">A = [a b; c d]，e₁′=(a,c)，e₂′=(b,d)</div>
+  <div class="sl">
+    <div><label for="ma">a <b><span id="va"></span></b></label><input id="ma" type="range" min="-3" max="3" step="0.05" value="1" /></div>
+    <div><label for="mb">b <b><span id="vb"></span></b></label><input id="mb" type="range" min="-3" max="3" step="0.05" value="0" /></div>
+    <div><label for="mc">c <b><span id="vc"></span></b></label><input id="mc" type="range" min="-3" max="3" step="0.05" value="0" /></div>
+    <div><label for="md">d <b><span id="vd"></span></b></label><input id="md" type="range" min="-3" max="3" step="0.05" value="1" /></div>
+  </div>
+  <div class="pre" id="pre" role="group" aria-label="预设矩阵"></div>
+  <div class="row"><button id="shape" type="button" aria-pressed="false">单位圆</button><button id="play" class="p" type="button" aria-pressed="true">暂停形变</button><button id="reset" type="button">重置</button></div>
+  <div class="readout">
+    <div><span>行列式 det</span><span id="rd"></span></div>
+    <div><span>迹 tr</span><span id="rt"></span></div>
+    <div><span>特征值 λ₁</span><span id="l1"></span></div>
+    <div><span>特征值 λ₂</span><span id="l2"></span></div>
+    <div><span>特征向量方向</span><span id="rv"></span></div>
+  </div>
+  <div class="note" id="note" aria-live="polite"></div>
+  <p class="hint">方法：由特征方程 λ² − tr·λ + det = 0 解析求根（判别式 Δ = tr² − 4det），特征向量取 (b, λ−a) 或 (λ−d, c)。形变动画仅为 I → A 的线性插值演示，读数始终对应目标矩阵 A；拖动基向量端点时暂显示 A 本身。红箭头为 e₁′，绿箭头为 e₂′，金色虚线为特征直线。</p>
+</aside>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const ID = { a: 1, b: 0, c: 0, d: 1 };
+  const th = Math.PI / 6, co = Math.cos(th), si = Math.sin(th);
+  const PRE = [
+    ['旋转', { a: co, b: -si, c: si, d: co }], ['剪切', { a: 1, b: 1, c: 0, d: 1 }], ['拉伸', { a: 2, b: 0, c: 0, d: 0.5 }],
+    ['投影', { a: 1, b: 0, c: 0, d: 0 }], ['翻转', { a: 1, b: 0, c: 0, d: -1 }],
+  ];
+  const IDS = { a: 'ma', b: 'mb', c: 'mc', d: 'md' };
+  const A = { a: 1.5, b: 0.5, c: 0.5, d: 1 }; // 默认：对称矩阵，两个实特征向量互相垂直
+  let W = 0, H = 0, dpr = 1, S = 40, running = !motionQuery?.matches, visible = !document.hidden, last = performance.now();
+  let phase = 0, drag = null, tween = null, showCircle = false;
+  const f2 = (v) => v.toFixed(2).replace('-', '−');
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = cv.getBoundingClientRect(); W = r.width; H = r.height;
+    cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    S = Math.min(W, H) / 9;
+  }
+  const P = (x, y) => [W / 2 + x * S, H / 2 - y * S];
+  function syncSliders() { for (const k in IDS) { $(IDS[k]).value = A[k]; $('v' + k).textContent = f2(A[k]); } }
+  function syncButtons() {
+    $('play').textContent = running ? '暂停形变' : '播放形变'; $('play').setAttribute('aria-pressed', String(running));
+    $('shape').textContent = showCircle ? '单位圆' : '单位正方形'; $('shape').setAttribute('aria-pressed', String(showCircle));
+  }
+  function eigen() {
+    const { a, b, c, d } = A, tr = a + d, det = a * d - b * c, dis = tr * tr - 4 * det, eps = 1e-6;
+    if (dis < -eps) return { tr, det, dis, real: false, re: tr / 2, im: Math.sqrt(-dis) / 2, vecs: [] };
+    const s = Math.sqrt(Math.max(dis, 0)), ls = s < 1e-4 ? [tr / 2] : [(tr + s) / 2, (tr - s) / 2], vecs = [];
+    const vec = (l) => {
+      if (Math.abs(b) > eps) return [b, l - a];
+      if (Math.abs(c) > eps) return [l - d, c];
+      return Math.abs(l - a) < eps ? [1, 0] : [0, 1];
+    };
+    if (ls.length === 1 && Math.abs(b) < eps && Math.abs(c) < eps && Math.abs(a - d) < eps) return { tr, det, dis, real: true, ls, all: true, vecs: [] };
+    ls.forEach((l) => { const v = vec(l), m = Math.hypot(v[0], v[1]) || 1; vecs.push([v[0] / m, v[1] / m]); });
+    return { tr, det, dis, real: true, ls, vecs };
+  }
+  function update() {
+    const e = eigen(), { det, tr } = e;
+    syncSliders();
+    $('rd').textContent = f2(det); $('rt').textContent = f2(tr);
+    const ang = (v) => (Math.atan2(v[1], v[0]) * 180 / Math.PI).toFixed(0).replace('-', '−') + '°';
+    if (!e.real) {
+      $('l1').textContent = f2(e.re) + ' + ' + f2(e.im) + 'i'; $('l2').textContent = f2(e.re) + ' − ' + f2(e.im) + 'i'; $('rv').textContent = '无实特征向量';
+    } else {
+      $('l1').textContent = f2(e.ls[0]); $('l2').textContent = e.ls[1] === undefined ? '（重根）' : f2(e.ls[1]);
+      $('rv').textContent = e.all ? '任意方向' : e.vecs.map(ang).join(' / ');
+    }
+    let note = Math.abs(det) < 1e-3 ? '行列式为 0：平面被压缩到一条直线或一个点，变换不可逆。' : det < 0 ? '行列式为负：面积缩放 ' + f2(Math.abs(det)) + ' 倍，且方向被翻转（e₁′ 到 e₂′ 变为顺时针）。' : '行列式为正：面积缩放 ' + f2(det) + ' 倍，保持定向。';
+    if (!e.real) note += ' 复特征值：旋转型，无实特征向量。';
+    $('note').textContent = note;
+  }
+  function setM(t) { Object.assign(A, t); update(); }
+  function tweenTo(t) {
+    if (motionQuery?.matches) { setM(t); return; }
+    tween = { from: { ...A }, to: t, p: 0 };
+  }
+  function line(x1, y1, x2, y2) { const p = P(x1, y1), q = P(x2, y2); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); }
+  function arrow(x, y, col, w) {
+    const o = P(0, 0), q = P(x, y), ang = Math.atan2(q[1] - o[1], q[0] - o[0]);
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = w;
+    ctx.beginPath(); ctx.moveTo(o[0], o[1]); ctx.lineTo(q[0], q[1]); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.lineTo(q[0] - 11 * Math.cos(ang - .4), q[1] - 11 * Math.sin(ang - .4)); ctx.lineTo(q[0] - 11 * Math.cos(ang + .4), q[1] - 11 * Math.sin(ang + .4)); ctx.closePath(); ctx.fill();
+  }
+  function draw(D) {
+    ctx.clearRect(0, 0, W, H);
+    // 原始方格
+    ctx.strokeStyle = 'rgba(180,71,46,.08)'; ctx.lineWidth = 1;
+    for (let x = -12; x <= 12; x++) line(x, -12, x, 12);
+    for (let y = -12; y <= 12; y++) line(-12, y, 12, y);
+    ctx.strokeStyle = 'rgba(30,38,56,.45)'; ctx.lineWidth = 1.2; line(-12, 0, 12, 0); line(0, -12, 0, 12);
+    // 变换后网格
+    const N = 14; ctx.strokeStyle = 'rgba(45,91,138,.4)'; ctx.lineWidth = 1;
+    for (let i = -N; i <= N; i++) {
+      line(i * D.a - N * D.b, i * D.c - N * D.d, i * D.a + N * D.b, i * D.c + N * D.d);
+      line(i * D.b - N * D.a, i * D.d - N * D.c, i * D.b + N * D.a, i * D.d + N * D.c);
+    }
+    // 原图形（虚线）与像
+    const T = (x, y) => [D.a * x + D.b * y, D.c * x + D.d * y];
+    const pts = showCircle ? Array.from({ length: 65 }, (_, i) => [Math.cos(i / 64 * 6.2832), Math.sin(i / 64 * 6.2832)]) : [[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]];
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(30,38,56,.5)'; ctx.lineWidth = 1.2; ctx.beginPath();
+    pts.forEach((p, i) => { const q = P(p[0], p[1]); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); pts.forEach((p, i) => { const t = T(p[0], p[1]), q = P(t[0], t[1]); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); });
+    ctx.closePath(); ctx.fillStyle = 'rgba(184,145,58,.28)'; ctx.fill(); ctx.strokeStyle = '#b8913a'; ctx.lineWidth = 2; ctx.stroke();
+    // 特征直线
+    const e = eigen(); ctx.setLineDash([8, 6]); ctx.strokeStyle = '#3e7e68'; ctx.lineWidth = 1.8;
+    e.vecs.forEach((v, i) => { line(-14 * v[0], -14 * v[1], 14 * v[0], 14 * v[1]); const q = P(2.4 * v[0], 2.4 * v[1]); ctx.fillStyle = '#3e7e68'; ctx.font = 'italic 16px "Cormorant Garamond", Georgia, serif'; ctx.fillText('λ' + (i + 1 === 1 ? '₁' : '₂') + '=' + f2(e.ls[i]), q[0] + 6, q[1] - 6); });
+    ctx.setLineDash([]);
+    // 基向量
+    arrow(D.a, D.c, '#b4472e', 2.4); arrow(D.b, D.d, '#3e7e68', 2.4);
+    [[D.a, D.c, '#b4472e', "e₁′"], [D.b, D.d, '#3e7e68', "e₂′"]].forEach(([x, y, col, tx]) => {
+      const q = P(x, y); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(q[0], q[1], 7, 0, 7); ctx.fill();
+      ctx.font = 'italic 17px "Cormorant Garamond", Georgia, serif'; ctx.fillText(tx, q[0] + 10, q[1] - 8);
+    });
+    const o = P(0, 0); ctx.fillStyle = '#1e2638'; ctx.beginPath(); ctx.arc(o[0], o[1], 3.5, 0, 7); ctx.fill();
+    if (!e.real) { ctx.fillStyle = '#b4472e'; ctx.font = '600 15px "Noto Sans SC", sans-serif'; ctx.fillText('旋转型：无实特征向量', 14, 26); }
+    else if (e.all) { ctx.fillStyle = '#3e7e68'; ctx.font = '600 15px "Noto Sans SC", sans-serif'; ctx.fillText('纯缩放：每个方向都是特征方向', 14, 26); }
+  }
+  function loop(now) {
+    if (!visible) { last = now; requestAnimationFrame(loop); return; }
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; // 首帧 rAF 时间戳可能早于脚本时刻，钳制非负
+    if (tween) {
+      tween.p = Math.min(1, tween.p + dt / 0.7); const k = tween.p * tween.p * (3 - 2 * tween.p), nw = {};
+      for (const key in ID) nw[key] = tween.from[key] + (tween.to[key] - tween.from[key]) * k;
+      setM(nw); if (tween.p >= 1) tween = null;
+    }
+    let s = 1;
+    if (running && !drag && !tween) { phase += dt / 3.2; const u = phase % 2; s = u < 1 ? u : 2 - u; s = s * s * (3 - 2 * s); s = 0.08 + 0.92 * s; }
+    const D = {}; for (const key in ID) D[key] = ID[key] + (A[key] - ID[key]) * s;
+    draw(D); requestAnimationFrame(loop);
+  }
+  function pos(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left - W / 2) / S, -(e.clientY - r.top - H / 2) / S]; }
+  cv.addEventListener('pointerdown', (e) => {
+    const p = pos(e), d1 = Math.hypot(p[0] - A.a, p[1] - A.c), d2 = Math.hypot(p[0] - A.b, p[1] - A.d);
+    if (Math.min(d1, d2) * S > 28) return;
+    drag = d1 <= d2 ? 1 : 2; tween = null; cv.setPointerCapture(e.pointerId);
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const p = pos(e).map((v) => Math.max(-3, Math.min(3, Math.round(v * 20) / 20)));
+    if (drag === 1) { A.a = p[0]; A.c = p[1]; } else { A.b = p[0]; A.d = p[1]; }
+    update();
+  });
+  const end = () => { drag = null; };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  for (const k in IDS) $(IDS[k]).addEventListener('input', () => { tween = null; A[k] = +$(IDS[k]).value; update(); });
+  PRE.forEach(([name, m]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.onclick = () => tweenTo(m); $('pre').appendChild(b);
+  });
+  $('shape').onclick = () => { showCircle = !showCircle; syncButtons(); };
+  $('play').onclick = () => { running = !running; syncButtons(); };
+  $('reset').onclick = () => { tween = null; phase = 0; setM({ a: 1.5, b: 0.5, c: 0.5, d: 1 }); };
+  document.addEventListener('visibilitychange', () => { visible = !document.hidden; last = performance.now(); });
+  motionQuery?.addEventListener?.('change', (e) => { if (e.matches) { running = false; syncButtons(); } });
+  window.addEventListener('resize', resize);
+  resize(); update(); syncButtons(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

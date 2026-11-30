@@ -1,0 +1,32 @@
+:root {
+  /* paper & ink */
+  --paper: #f4efe4;
+  --paper-2: #ece5d6;
+  --card: #fbf8f1;
+  --ink: #1e2638;
+  --ink-2: #4a5164;
+  --ink-3: #7d8191;
+  --rule: rgba(30, 38, 56, 0.14);
+  --rule-strong: rgba(30, 38, 56, 0.32);
+
+  /* subjects */
+  --math: #b4472e;
+  --physics: #2d5b8a;
+  --chemistry: #7a4f8c;
+  --biology: #3e7e68;
+  --gold: #b8913a;
+
+  /* type */
+  --font-display: 'Cormorant Garamond', 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
+  --font-serif-cn: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
+  --font-sans: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --font-hand: 'Caveat', 'Kaiti SC', 'STKaiti', 'KaiTi', cursive;
+
+  /* layout */
+  --maxw: 1240px;
+  --gutter: clamp(20px, 4vw, 48px);
+  --radius: 4px;
+  --shadow-card: 0 1px 0 rgba(30, 38, 56, 0.06), 0 8px 24px -12px rgba(30, 38, 56, 0.28);
+  --shadow-lift: 0 2px 0 rgba(30, 38, 56, 0.05), 0 22px 40px -18px rgba(30, 38, 56, 0.4);
+  --ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+}

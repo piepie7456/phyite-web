@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>种群增长与捕食者—猎物模型 · PhyitE</title>
+<style>
+  :root { --paper:#f4efe4; --card:#fbf8f1; --ink:#1e2638; --ink3:#7d8191; --c:#7a4f8c; --red:#b4472e; --blue:#2d5b8a; --gold:#b8913a; --green:#3e7e68; --rule:rgba(30,38,56,.15); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: grid; grid-template-columns: 1fr 300px; background: var(--paper); color: var(--ink);
+    font: 14px/1.6 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+  .stage { position: relative; min-height: 0; }
+  aside { padding: 18px 22px; border-left: 1px solid var(--rule); background: var(--card); overflow: auto; }
+  [hidden] { display: none !important; }
+  h2 { margin: 0 0 2px; font: 700 20px "Noto Serif SC", serif; }
+  .f { font: italic 18px "Cormorant Garamond", Georgia, serif; color: var(--c); margin-bottom: 8px; min-height: 28px; }
+  .grp { margin-top: 12px; font-size: 12px; color: var(--ink3); }
+  label { display: block; margin: 9px 0 2px; color: #4a5164; }
+  label b { float: right; font: 600 16px "Cormorant Garamond", Georgia, serif; color: var(--ink); }
+  input[type=range] { width: 100%; accent-color: var(--c); }
+  .row { display: flex; gap: 6px; margin-top: 6px; }
+  button { flex: 1; height: 32px; border: 1.5px solid var(--ink); border-radius: 99px; background: none; cursor: pointer; font: inherit; font-size: 13px; color: var(--ink); padding: 0 4px; }
+  button[aria-pressed=true], button.p { background: var(--ink); color: var(--paper); }
+  .readout { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--rule); font: 16px "Cormorant Garamond", Georgia, serif; }
+  .readout div { display: flex; justify-content: space-between; gap: 8px; }
+  .readout span:last-child { font-weight: 600; white-space: nowrap; }
+  .hint { margin-top: 12px; font-size: 12px; color: var(--ink3); }
+  .hint p { margin: 0 0 4px; }
+  @media (max-width: 700px) { body { grid-template-columns: 1fr; grid-template-rows: 56vh auto; } aside { border-left: 0; border-top: 1px solid var(--rule); } }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="stage"><canvas id="cv" role="img" aria-label="种群动态动画：左上为样方内个体游动的点阵，右上为增长率曲线或捕食者—猎物相平面，下方为种群数量随时间变化曲线">您的浏览器不支持 Canvas。图中展示种群数量随时间的变化，以及捕食者—猎物的周期性振荡。</canvas></div>
+<aside>
+  <h2>种群增长模型</h2>
+  <div class="f" id="fm"></div>
+  <div class="grp" id="gm">模型</div>
+  <div class="row" role="group" aria-labelledby="gm">
+    <button id="m0" type="button" aria-pressed="true">指数</button>
+    <button id="m1" type="button" aria-pressed="false">逻辑斯谛</button>
+    <button id="m2" type="button" aria-pressed="false">捕食—猎物</button>
+  </div>
+  <div id="g01">
+    <label for="N0">初始数量 N₀ <b><span id="vN0"></span></b></label><input id="N0" type="range" min="2" max="50" step="1" value="10" />
+    <label for="r">内禀增长率 r <b><span id="vr"></span></b></label><input id="r" type="range" min="0.05" max="0.4" step="0.01" value="0.2" />
+  </div>
+  <div id="g1" hidden>
+    <label for="K">环境容纳量 K <b><span id="vK"></span></b></label><input id="K" type="range" min="100" max="500" step="10" value="300" />
+  </div>
+  <div id="g2" hidden>
+    <label for="al">猎物增长率 α <b><span id="val"></span></b></label><input id="al" type="range" min="0.2" max="1.5" step="0.05" value="1" />
+    <label for="be">捕食率 β <b><span id="vbe"></span></b></label><input id="be" type="range" min="0.01" max="0.1" step="0.005" value="0.05" />
+    <label for="de">转化率 δ <b><span id="vde"></span></b></label><input id="de" type="range" min="0.005" max="0.05" step="0.0025" value="0.02" />
+    <label for="ga">捕食者死亡率 γ <b><span id="vga"></span></b></label><input id="ga" type="range" min="0.2" max="1.5" step="0.05" value="0.8" />
+    <label for="x0">猎物初值 x₀ <b><span id="vx0"></span></b></label><input id="x0" type="range" min="1" max="150" step="1" value="60" />
+    <label for="y0">捕食者初值 y₀ <b><span id="vy0"></span></b></label><input id="y0" type="range" min="1" max="100" step="1" value="15" />
+  </div>
+  <div class="row"><button id="play" class="p" type="button" aria-pressed="true">暂停</button><button id="reset" type="button">重置</button></div>
+  <div class="readout" id="ro"></div>
+  <div class="hint" id="hint"></div>
+</aside>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const SERIF = '"Cormorant Garamond", Georgia, serif', SANS = '"Noto Sans SC", sans-serif';
+  const SPD = 2, TM = 20, TWIN = 30, KMAX = 550; // 每秒推进的模型时间、固定时间轴、LV 滚动窗口、逻辑斯谛纵轴上限
+  const DEC = { N0: 0, r: 2, K: 0, al: 2, be: 3, de: 4, ga: 2, x0: 0, y0: 0 };
+  let W = 0, H = 0, dpr = 1, running = !motionQuery?.matches, visible = !document.hidden;
+  let mode = 0, t = 0, x = 10, y = 0, hist = [], hold = 0, drag = null, peaks = [], prevDx = 0, period = null;
+  let dx_ = [], dy_ = [];
+  const P = {};
+  const MODES = [
+    { f: 'dN/dt = rN', hint: ['指数增长（J 型）：资源无限、无环境阻力的理想条件，N(t) = N₀e^{rt}，倍增时间 ln2 / r。', '数值方法：RK4（步长 0.01），右侧灰色虚线为解析解，用于对照。', '局限：现实中资源有限，无年龄结构与个体差异，仅适用于种群早期或入侵初期。'] },
+    { f: 'dN/dt = rN(1 − N/K)', hint: ['逻辑斯谛增长（S 型）：增长率随 N 增大线性下降，N→K 时趋于 0；N = K/2 时 dN/dt 最大（拐点）。拖动 K 线（时间图或增长率图）可实时改变容纳量。', '数值方法：RK4（步长 0.01），虚线为解析解（K、r 固定时）。', '局限：假设 K 恒定、无时滞、无年龄结构、个体同质、无随机波动。'] },
+    { f: 'x′ = αx − βxy ,  y′ = δxy − γy', hint: ['Lotka–Volterra：x 为猎物、y 为捕食者；平衡点 (γ/δ, α/β)，小振幅周期 T ≈ 2π/√(αγ)。在相平面单击/拖动可设定初值 (x₀, y₀)。', '数值方法：RK4（步长 0.01）；轨迹为守恒量 V = δx − γ ln x + βy − α ln y 的闭合曲线，无衰减。', '局限：猎物无环境容纳量、捕食者无饱和（Holling 型）、无空间/年龄结构、种群取连续值（不考虑灭绝阈值），仅为理想化模型。'] },
+  ];
+  const rnd = (a, b) => a + Math.random() * (b - a);
+
+  function readParams() {
+    Object.keys(DEC).forEach((k) => { P[k] = +$(k).value; $('v' + k).textContent = P[k].toFixed(DEC[k]); });
+  }
+  function f(s0, s1) {
+    if (mode === 0) return [P.r * s0, 0];
+    if (mode === 1) return [P.r * s0 * (1 - s0 / P.K), 0];
+    return [P.al * s0 - P.be * s0 * s1, P.de * s0 * s1 - P.ga * s1];
+  }
+  function rk4(h) {
+    const k1 = f(x, y), k2 = f(x + k1[0] * h / 2, y + k1[1] * h / 2);
+    const k3 = f(x + k2[0] * h / 2, y + k2[1] * h / 2), k4 = f(x + k3[0] * h, y + k3[1] * h);
+    x = Math.max(1e-9, x + h / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]));
+    y = Math.max(1e-9, y + h / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]));
+    t += h;
+  }
+  function reset() {
+    readParams(); t = 0; x = mode < 2 ? P.N0 : P.x0; y = mode === 2 ? P.y0 : 0;
+    hist = [{ t, x, y }]; hold = 0; peaks = []; prevDx = 0; period = null; syncDots();
+  }
+  function syncDots() {
+    const per = Math.max(1, Math.ceil(Math.max(x, y) / 250)), nx = Math.round(x / per), ny = mode === 2 ? Math.round(y / per) : 0;
+    syncPool(dx_, nx, 0.05); syncPool(dy_, ny, 0.09); syncDots.per = per;
+  }
+  function syncPool(a, n, sp) {
+    while (a.length < n) a.push({ x: Math.random(), y: Math.random(), vx: rnd(-1, 1) * sp, vy: rnd(-1, 1) * sp, sp });
+    if (a.length > n) a.length = n;
+  }
+  function moveDots(a, dt) {
+    a.forEach((p) => {
+      p.vx += rnd(-1, 1) * p.sp * 12 * dt; p.vy += rnd(-1, 1) * p.sp * 12 * dt;
+      const s = Math.hypot(p.vx, p.vy); if (s > p.sp * 1.5) { p.vx *= p.sp * 1.5 / s; p.vy *= p.sp * 1.5 / s; }
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.x < 0 || p.x > 1) { p.vx = -p.vx; p.x = Math.max(0, Math.min(1, p.x)); }
+      if (p.y < 0 || p.y > 1) { p.vy = -p.vy; p.y = Math.max(0, Math.min(1, p.y)); }
+    });
+  }
+  function step(dt) {
+    if (mode < 2 && t >= TM) { hold += dt; if (hold > 1.5) reset(); return; }
+    const n = Math.max(1, Math.round(dt * SPD / 0.01));
+    for (let i = 0; i < n; i++) {
+      const px = x; rk4(0.01);
+      if (mode === 2) {
+        const dx = x - px;
+        if (prevDx > 0 && dx <= 0) { peaks.push(t); if (peaks.length > 1) period = peaks[peaks.length - 1] - peaks[peaks.length - 2]; }
+        prevDx = dx;
+      }
+    }
+    hist.push({ t, x, y }); if (hist.length > 4000) hist.shift();
+    syncDots(); moveDots(dx_, dt); moveDots(dy_, dt);
+  }
+  function layout() {
+    const hT = Math.max(170, H * 0.44), s = Math.min(hT - 28, W * 0.36);
+    const qx = 14, sx = qx + s + 58;
+    return {
+      quad: { x: qx, y: 14, s },
+      side: { x: sx, y: 20, w: Math.max(60, W - 22 - sx), h: hT - 20 - 30 },
+      ts: { x: 54, y: hT + 28, w: Math.max(80, W - 54 - 22), h: Math.max(70, H - hT - 28 - 36) },
+    };
+  }
+  const nice = (v, st) => Math.max(st, Math.ceil(v / st) * st);
+  const fmt = (v) => (v >= 1000 ? (v / 1000).toFixed(v >= 10000 ? 0 : 1) + 'k' : String(Math.round(v)));
+  function text(s, px, py, col, al, font) { ctx.font = font || `italic 15px ${SERIF}`; ctx.fillStyle = col || '#7d8191'; ctx.textAlign = al || 'left'; ctx.fillText(s, px, py); }
+  function frame(r, x0, x1, y0, y1, xl, yl, xt) {
+    ctx.fillStyle = 'rgba(251,248,241,.9)'; ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.strokeStyle = 'rgba(45,91,138,.1)'; ctx.lineWidth = 1;
+    for (let i = 1; i < 5; i++) {
+      const gy = r.y + r.h * i / 5, gx = r.x + r.w * i / 5;
+      ctx.beginPath(); ctx.moveTo(r.x, gy); ctx.lineTo(r.x + r.w, gy); ctx.moveTo(gx, r.y); ctx.lineTo(gx, r.y + r.h); ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(30,38,56,.55)'; ctx.strokeRect(r.x, r.y, r.w, r.h);
+    for (let i = 0; i <= xt; i++) text(fmt(x0 + (x1 - x0) * i / xt), r.x + r.w * i / xt, r.y + r.h + 15, '#7d8191', 'center');
+    for (let i = 0; i <= 4; i++) text(fmt(y0 + (y1 - y0) * i / 4), r.x - 6, r.y + r.h * (1 - i / 4) + 4, '#7d8191', 'right');
+    text(xl, r.x + r.w, r.y + r.h + 30, '#7d8191', 'right'); text(yl, r.x - 6, r.y - 6, '#7d8191', 'right');
+  }
+  function line(pts, col, w, dash) {
+    ctx.setLineDash(dash || []); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath();
+    pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function clipped(r, fn) { ctx.save(); ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip(); fn(); ctx.restore(); }
+  function analytic(tt) { return mode === 0 ? P.N0 * Math.exp(P.r * tt) : P.K / (1 + (P.K - P.N0) / P.N0 * Math.exp(-P.r * tt)); }
+  function drawQuadrat(q) {
+    ctx.fillStyle = 'rgba(251,248,241,.9)'; ctx.fillRect(q.x, q.y, q.s, q.s);
+    ctx.strokeStyle = '#1e2638'; ctx.lineWidth = 1.6; ctx.strokeRect(q.x, q.y, q.s, q.s);
+    const dot = (a, col) => { ctx.fillStyle = col; ctx.beginPath(); a.forEach((p) => { const px = q.x + 4 + p.x * (q.s - 8), py = q.y + 4 + p.y * (q.s - 8); ctx.moveTo(px + 2.6, py); ctx.arc(px, py, 2.6, 0, 7); }); ctx.fill(); };
+    dot(dx_, '#2d5b8a'); dot(dy_, '#b4472e');
+    text('样方（每点 = ' + syncDots.per + ' 个体）', q.x, q.y + q.s + 16, '#4a5164', 'left', `12px ${SANS}`);
+    text(mode === 2 ? '蓝：猎物  红：捕食者' : '蓝：种群个体', q.x, q.y + q.s + 32, '#7d8191', 'left', `12px ${SANS}`);
+  }
+  function drawSide(r) {
+    if (mode === 2) {
+      const xe = P.ga / P.de, ye = P.al / P.be, hx = Math.max(...hist.map((p) => p.x)), hy = Math.max(...hist.map((p) => p.y));
+      const xm = nice(Math.max(2.2 * xe, hx * 1.1), 20), ym = nice(Math.max(2.2 * ye, hy * 1.1), 10);
+      const X = (v) => r.x + v / xm * r.w, Y = (v) => r.y + r.h - v / ym * r.h;
+      frame(r, 0, xm, 0, ym, '猎物 x', '捕食者 y', 4);
+      clipped(r, () => {
+        line([[X(xe), r.y], [X(xe), r.y + r.h]], '#b8913a', 1, [4, 4]); line([[r.x, Y(ye)], [r.x + r.w, Y(ye)]], '#b8913a', 1, [4, 4]);
+        line(hist.map((p) => [X(p.x), Y(p.y)]), '#7a4f8c', 1.8);
+      });
+      ctx.fillStyle = '#b8913a'; ctx.beginPath(); ctx.arc(X(xe), Y(ye), 4.5, 0, 7); ctx.fill();
+      ctx.fillStyle = '#b4472e'; ctx.beginPath(); ctx.arc(X(x), Y(y), 5, 0, 7); ctx.fill();
+      text('平衡点', X(xe) + 7, Y(ye) - 6, '#b8913a'); text('相平面：点击设初值', r.x + r.w, r.y - 6, '#7d8191', 'right', `12px ${SANS}`);
+      return;
+    }
+    const nm = mode === 0 ? nice(P.N0 * Math.exp(P.r * TM), 10) : KMAX, rm = mode === 0 ? P.r * nm : P.r * P.K / 4 * 1.3;
+    const X = (v) => r.x + v / nm * r.w, Y = (v) => r.y + r.h - v / rm * r.h, g = (n) => (mode === 0 ? P.r * n : P.r * n * (1 - n / P.K));
+    frame(r, 0, nm, 0, rm, 'N', 'dN/dt', 4);
+    const pts = []; for (let i = 0; i <= 120; i++) { const n = nm * i / 120; pts.push([X(n), Y(g(n))]); }
+    clipped(r, () => line(pts, '#7a4f8c', 2.2));
+    if (mode === 1) {
+      line([[X(P.K / 2), Y(0)], [X(P.K / 2), r.y]], '#b8913a', 1, [4, 4]); line([[X(P.K), r.y + r.h], [X(P.K), r.y]], '#b8913a', 1.6, [7, 4]);
+      ctx.fillStyle = '#b8913a'; ctx.beginPath(); ctx.arc(X(P.K / 2), Y(g(P.K / 2)), 4.5, 0, 7); ctx.fill();
+      text('K/2 最快', X(P.K / 2) + 5, r.y + 14, '#b8913a'); text('K', X(P.K) + 4, r.y + r.h - 6, '#b8913a');
+    }
+    if (g(x) <= rm) { ctx.fillStyle = '#b4472e'; ctx.beginPath(); ctx.arc(X(Math.min(x, nm)), Y(g(Math.min(x, nm))), 5, 0, 7); ctx.fill(); }
+  }
+  function drawSeries(r) {
+    const t0 = mode === 2 ? Math.max(0, t - TWIN) : 0, t1 = mode === 2 ? Math.max(TWIN, t) : TM;
+    let ym = mode === 0 ? nice(P.N0 * Math.exp(P.r * TM) * 1.05, 10) : mode === 1 ? KMAX : nice(Math.max(...hist.map((p) => Math.max(p.x, p.y))) * 1.1, 50);
+    const X = (v) => r.x + (v - t0) / (t1 - t0) * r.w, Y = (v) => r.y + r.h - v / ym * r.h;
+    frame(r, t0, t1, 0, ym, '时间 t', '数量', 6);
+    clipped(r, () => {
+      if (mode < 2) {
+        const pts = []; for (let i = 0; i <= 100; i++) { const tt = TM * i / 100; pts.push([X(tt), Y(analytic(tt))]); }
+        line(pts, '#7d8191', 1.2, [6, 4]);
+      } else {
+        line([[r.x, Y(P.ga / P.de)], [r.x + r.w, Y(P.ga / P.de)]], 'rgba(45,91,138,.45)', 1, [4, 4]);
+        line([[r.x, Y(P.al / P.be)], [r.x + r.w, Y(P.al / P.be)]], 'rgba(180,71,46,.45)', 1, [4, 4]);
+        line(hist.filter((p) => p.t >= t0).map((p) => [X(p.t), Y(p.y)]), '#b4472e', 2);
+      }
+      line(hist.filter((p) => p.t >= t0).map((p) => [X(p.t), Y(p.x)]), '#2d5b8a', 2.2);
+      if (mode === 1) {
+        line([[r.x, Y(P.K)], [r.x + r.w, Y(P.K)]], '#b8913a', 1.6, [7, 4]);
+        line([[r.x, Y(P.K / 2)], [r.x + r.w, Y(P.K / 2)]], 'rgba(184,145,58,.55)', 1, [2, 4]);
+      }
+    });
+    if (mode === 1) { text('K = ' + Math.round(P.K) + '（可拖动）', r.x + r.w - 4, Y(P.K) - 5, '#b8913a', 'right'); text('K/2', r.x + 4, Y(P.K / 2) - 4, '#b8913a'); }
+    if (mode < 2) text('虚线：解析解', r.x + r.w, r.y - 6, '#7d8191', 'right', `12px ${SANS}`);
+    else text('蓝：猎物 x   红：捕食者 y（虚线为平衡值）', r.x + r.w, r.y - 6, '#7d8191', 'right', `12px ${SANS}`);
+    ctx.fillStyle = '#2d5b8a'; ctx.beginPath(); ctx.arc(X(Math.min(t, t1)), Y(x), 4, 0, 7); ctx.fill();
+    if (mode === 2) { ctx.fillStyle = '#b4472e'; ctx.beginPath(); ctx.arc(X(Math.min(t, t1)), Y(y), 4, 0, 7); ctx.fill(); }
+  }
+  const R = (id, v) => { $(id).textContent = v; };
+  function updateReadout() {
+    const n = (v) => (v < 100 ? v.toFixed(1) : Math.round(v).toString());
+    if (mode === 0) { R('ra', n(x)); R('rb', n(P.r * x) + ' /单位时间'); R('rc', (Math.LN2 / P.r).toFixed(2)); R('rd', t.toFixed(1)); }
+    else if (mode === 1) { R('ra', n(x)); R('rb', n(P.r * x * (1 - x / P.K))); R('rc', 'N = ' + Math.round(P.K / 2)); R('rd', (x / P.K * 100).toFixed(0) + '%'); }
+    else { R('ra', n(x) + ' / ' + n(y)); R('rb', '(' + n(P.ga / P.de) + ', ' + n(P.al / P.be) + ')'); R('rc', (2 * Math.PI / Math.sqrt(P.al * P.ga)).toFixed(2)); R('rd', period ? period.toFixed(2) : '—'); }
+  }
+  const LABELS = [['当前数量 N', '瞬时增长率 dN/dt', '倍增时间 ln2/r', '模型时间 t'], ['当前数量 N', '瞬时增长率 dN/dt', '增长最快点 K/2', 'N / K'], ['猎物 / 捕食者', '平衡点 (γ/δ, α/β)', '近似周期 2π/√(αγ)', '测得周期（峰—峰）']];
+  function setMode(m) {
+    mode = m; ['m0', 'm1', 'm2'].forEach((id, i) => $(id).setAttribute('aria-pressed', String(i === m)));
+    $('g01').hidden = m === 2; $('g1').hidden = m !== 1; $('g2').hidden = m !== 2;
+    $('fm').textContent = MODES[m].f;
+    $('ro').innerHTML = LABELS[m].map((l, i) => `<div><span>${l}</span><span id="r${'abcd'[i]}"></span></div>`).join('');
+    $('hint').innerHTML = MODES[m].hint.map((s) => '<p>' + s.replace(/</g, '&lt;') + '</p>').join('');
+    reset();
+  }
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    const L = layout(); drawQuadrat(L.quad); drawSide(L.side); drawSeries(L.ts); updateReadout();
+  }
+  function pt(e) { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  function setSlider(id, v) { const el = $(id); el.value = Math.max(+el.min, Math.min(+el.max, v)); }
+  function onDrag(e) {
+    const p = pt(e), L = layout();
+    if (drag === 'ts') { setSlider('K', Math.round((L.ts.y + L.ts.h - p.y) / L.ts.h * KMAX / 10) * 10); readParams(); }
+    else if (drag === 'rate') { setSlider('K', Math.round((p.x - L.side.x) / L.side.w * KMAX / 10) * 10); readParams(); }
+    else if (drag === 'phase') {
+      const xe = P.ga / P.de, ye = P.al / P.be;
+      const xm = nice(Math.max(2.2 * xe, Math.max(...hist.map((q) => q.x)) * 1.1), 20), ym = nice(Math.max(2.2 * ye, Math.max(...hist.map((q) => q.y)) * 1.1), 10);
+      setSlider('x0', Math.round((p.x - L.side.x) / L.side.w * xm)); setSlider('y0', Math.round((L.side.y + L.side.h - p.y) / L.side.h * ym)); reset();
+    }
+  }
+  cv.addEventListener('pointerdown', (e) => {
+    const p = pt(e), L = layout(), s = L.side, ts = L.ts, inR = (r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+    if (mode === 1 && inR({ x: ts.x, y: ts.y - 12, w: ts.w, h: ts.h + 24 }) && Math.abs(p.y - (ts.y + ts.h * (1 - P.K / KMAX))) < 16) drag = 'ts';
+    else if (mode === 1 && inR({ x: s.x - 12, y: s.y, w: s.w + 24, h: s.h }) && Math.abs(p.x - (s.x + s.w * P.K / KMAX)) < 16) drag = 'rate';
+    else if (mode === 2 && inR(s)) drag = 'phase';
+    if (drag) { cv.setPointerCapture(e.pointerId); onDrag(e); }
+  });
+  cv.addEventListener('pointermove', (e) => { if (drag) onDrag(e); });
+  const endDrag = () => { drag = null; };
+  cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = cv.getBoundingClientRect(); W = r.width; H = r.height;
+    cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function syncPlay() { $('play').textContent = running ? '暂停' : '继续'; $('play').setAttribute('aria-pressed', String(running)); }
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; // 首帧 rAF 时间戳可能早于脚本时刻，钳制非负
+    if (visible) { if (running) step(dt); draw(); }
+    requestAnimationFrame(loop);
+  }
+  // 参数实时生效；N₀、x₀、y₀ 改变初值需重新开始
+  ['r', 'K', 'al', 'be', 'de', 'ga'].forEach((id) => $(id).addEventListener('input', () => { readParams(); }));
+  ['N0', 'x0', 'y0'].forEach((id) => $(id).addEventListener('input', reset));
+  [0, 1, 2].forEach((m) => $('m' + m).addEventListener('click', () => setMode(m)));
+  $('play').addEventListener('click', () => { running = !running; syncPlay(); });
+  $('reset').addEventListener('click', reset);
+  document.addEventListener('visibilitychange', () => { visible = !document.hidden; last = performance.now(); });
+  motionQuery?.addEventListener?.('change', (ev) => { if (ev.matches) { running = false; syncPlay(); } });
+  window.addEventListener('resize', resize);
+  resize(); setMode(0); syncPlay(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

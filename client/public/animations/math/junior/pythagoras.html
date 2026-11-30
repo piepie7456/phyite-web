@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>勾股定理的拼图证明 · PhyitE</title>
+<style>
+  :root { --paper:#f4efe4; --card:#fbf8f1; --ink:#1e2638; --ink3:#7d8191; --c:#b4472e; --red:#b4472e; --blue:#2d5b8a; --gold:#b8913a; --green:#3e7e68; --rule:rgba(30,38,56,.15); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: grid; grid-template-columns: 1fr 300px; background: var(--paper); color: var(--ink);
+    font: 14px/1.6 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+  .stage { position: relative; min-height: 0; }
+  aside { padding: 22px 22px; border-left: 1px solid var(--rule); background: var(--card); overflow: auto; }
+  h2 { margin: 0 0 4px; font: 700 20px "Noto Serif SC", serif; }
+  .f { font: italic 20px "Cormorant Garamond", Georgia, serif; color: var(--c); margin-bottom: 14px; }
+  label { display: block; margin: 14px 0 4px; color: #4a5164; }
+  label b { float: right; font: 600 16px "Cormorant Garamond", Georgia, serif; color: var(--ink); }
+  input[type=range] { width: 100%; accent-color: var(--c); }
+  .row { display: flex; gap: 8px; margin-top: 16px; }
+  button { flex: 1; min-height: 36px; border: 1.5px solid var(--ink); border-radius: 99px; background: none; cursor: pointer; font: inherit; color: var(--ink); }
+  button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .readout { margin-top: 18px; padding-top: 12px; border-top: 1px dashed var(--rule); font: 16px "Cormorant Garamond", Georgia, serif; }
+  .readout div { display: flex; justify-content: space-between; }
+  .readout span:last-child { font-weight: 600; }
+  .ok { margin-top: 8px; padding: 6px 10px; border-radius: 8px; background: rgba(62,126,104,.12); color: var(--green); font-size: 13px; }
+  .hint { margin-top: 14px; font-size: 12px; color: var(--ink3); }
+  @media (max-width: 700px) { body { grid-template-columns: 1fr; grid-template-rows: 56vh auto; } aside { border-left: 0; border-top: 1px solid var(--rule); } }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="stage"><canvas id="cv" role="img" aria-label="勾股定理拼图证明：边长为 a+b 的大正方形中，四块全等直角三角形在赵爽弦图与毕达哥拉斯拼图两种排布间重排，对比 c² 与 a²+b² 的面积；可拖动右侧参考三角形的端点改变 a、b">您的浏览器不支持 Canvas。四块全等直角三角形可在边长 a+b 的正方形内重排，说明 c² = a² + b²。</canvas></div>
+<aside>
+  <h2>勾股定理的拼图证明</h2>
+  <div class="f">a² + b² = c²</div>
+  <label for="sa">直角边 a <b><span id="va"></span></b></label><input id="sa" type="range" min="1" max="8" step="0.1" value="3" />
+  <label for="sb">直角边 b <b><span id="vb"></span></b></label><input id="sb" type="range" min="1" max="8" step="0.1" value="4" />
+  <div class="row"><button id="mA" type="button" aria-pressed="true">赵爽弦图</button><button id="mB" type="button" aria-pressed="false">毕达哥拉斯拼图</button></div>
+  <div class="row"><button id="auto" type="button" aria-pressed="false">自动演示</button><button id="reset" type="button">重置</button></div>
+  <div class="readout">
+    <div><span>斜边 c</span><span id="rc"></span></div>
+    <div><span>a² (蓝)</span><span id="ra2"></span></div>
+    <div><span>b² (绿)</span><span id="rb2"></span></div>
+    <div><span>a² + b²</span><span id="rs"></span></div>
+    <div><span>c² (金)</span><span id="rc2"></span></div>
+    <div><span>大正方形 (a+b)²</span><span id="rbig"></span></div>
+  </div>
+  <div class="ok" id="ok"></div>
+  <p class="hint">证明思路：两种排布中，大正方形（边长 a+b）里都有四块全等直角三角形（总面积 2ab），所以剩下的空白面积相等：弦图中是 c²，拼图中是 a²+b²。数值由坐标直接计算，显示保留两位小数；过渡动画中三角形只平移不旋转，中间帧仅作示意。拖动右侧（窄屏在下方）参考三角形的两个端点可改变 a、b。</p>
+</aside>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const reduced = () => !!motionQuery?.matches;
+  const SERIF = 'italic 18px "Cormorant Garamond", Georgia, serif';
+  let W = 0, H = 0, dpr = 1, visible = !document.hidden;
+  let a = 3, b = 4, mode = 0, tt = 0, auto = !reduced(), autoClock = 0, drag = null;
+  const ease = (x) => x * x * (3 - 2 * x);
+
+  function readParams() {
+    a = +$('sa').value; b = +$('sb').value;
+    $('va').textContent = a.toFixed(1); $('vb').textContent = b.toFixed(1);
+  }
+  function syncButtons() {
+    $('mA').setAttribute('aria-pressed', String(mode === 0));
+    $('mB').setAttribute('aria-pressed', String(mode === 1));
+    $('auto').setAttribute('aria-pressed', String(auto));
+    $('auto').textContent = auto ? '暂停演示' : '自动演示';
+  }
+  function setMode(m) {
+    mode = m; autoClock = 0;
+    if (reduced()) tt = m; // 减弱动效：直接切换，不做过渡
+    syncButtons();
+  }
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = cv.getBoundingClientRect(); W = r.width; H = r.height;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  // 布局：宽屏左大右小，窄屏上大下小
+  function layout() {
+    const wide = W >= H * 1.1;
+    const main = wide ? { x: 16, y: 16, w: W * 0.66 - 16, h: H - 32 } : { x: 16, y: 12, w: W - 32, h: H * 0.68 - 12 };
+    const ref = wide ? { x: W * 0.68, y: 16, w: W * 0.32 - 16, h: H - 32 } : { x: 16, y: H * 0.7, w: W - 32, h: H * 0.3 - 8 };
+    const S = a + b, u = Math.min(main.w - 30, main.h - 30) / S;
+    const mx = main.x + (main.w - S * u) / 2, my = main.y + (main.h - S * u) / 2;
+    const ru = Math.max(6, Math.min((ref.w - 60) / 8, (ref.h - 56) / 8));
+    return { S, u, mx, my, ref, ru, ox: ref.x + 22, oy: ref.y + 34 };
+  }
+  // 直角顶点在局部原点，直角边 a 沿局部 x、b 沿局部 y；k×90° 旋转（屏幕坐标 y 向下）
+  const CS = [1, 0, -1, 0], SN = [0, 1, 0, -1];
+  function poses() {
+    const S = a + b;
+    const A = [[0, 0], [S, 0], [S, S], [0, S]];  // 弦图：直角顶点在四个角
+    const B = [[0, a], [S, 0], [a, S], [a, a]];  // 拼图：两个矩形各被对角线分成两块
+    return A.map((p, k) => [p[0] + (B[k][0] - p[0]) * ease(tt), p[1] + (B[k][1] - p[1]) * ease(tt)]);
+  }
+  const shoelace = (p) => Math.abs(p.reduce((s, q, i) => { const n = p[(i + 1) % p.length]; return s + q[0] * n[1] - n[0] * q[1]; }, 0)) / 2;
+  const cText = (s, x, y, col, font) => { ctx.fillStyle = col; ctx.font = font || SERIF; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s, x, y); };
+  function drawMain(L) {
+    const { S, u, mx, my } = L, X = (x) => mx + x * u, Y = (y) => my + y * u, e = ease(tt);
+    // 大正方形底
+    ctx.fillStyle = 'rgba(251,248,241,.9)'; ctx.fillRect(X(0), Y(0), S * u, S * u);
+    // c² 四边形（弦图）与 a²、b² 方块（拼图）按进度淡入淡出
+    const q = [[a, 0], [S, a], [b, S], [0, b]];
+    ctx.globalAlpha = 1 - e; ctx.fillStyle = 'rgba(184,145,58,.55)';
+    ctx.beginPath(); q.forEach((p, i) => i ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1]))); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = e; ctx.fillStyle = 'rgba(45,91,138,.45)'; ctx.fillRect(X(0), Y(0), a * u, a * u);
+    ctx.fillStyle = 'rgba(62,126,104,.5)'; ctx.fillRect(X(a), Y(a), b * u, b * u);
+    ctx.globalAlpha = 1;
+    // 四块全等直角三角形
+    const P = poses();
+    P.forEach((p, k) => {
+      const rot = (x, y) => [X(p[0]) + CS[k] * x * u - SN[k] * y * u, Y(p[1]) + SN[k] * x * u + CS[k] * y * u];
+      const t = [rot(0, 0), rot(a, 0), rot(0, b)];
+      ctx.fillStyle = 'rgba(180,71,46,.72)'; ctx.strokeStyle = '#1e2638'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); t.forEach((s, i) => i ? ctx.lineTo(s[0], s[1]) : ctx.moveTo(s[0], s[1])); ctx.closePath(); ctx.fill(); ctx.stroke();
+      // 直角标记
+      const m = Math.min(a, b) * u * 0.14, d1 = [(t[1][0] - t[0][0]) / (a * u), (t[1][1] - t[0][1]) / (a * u)], d2 = [(t[2][0] - t[0][0]) / (b * u), (t[2][1] - t[0][1]) / (b * u)];
+      ctx.strokeStyle = 'rgba(244,239,228,.9)'; ctx.lineWidth = 1.2; ctx.beginPath();
+      ctx.moveTo(t[0][0] + d1[0] * m, t[0][1] + d1[1] * m);
+      ctx.lineTo(t[0][0] + (d1[0] + d2[0]) * m, t[0][1] + (d1[1] + d2[1]) * m);
+      ctx.lineTo(t[0][0] + d2[0] * m, t[0][1] + d2[1] * m); ctx.stroke();
+    });
+    ctx.strokeStyle = '#1e2638'; ctx.lineWidth = 2; ctx.strokeRect(X(0), Y(0), S * u, S * u);
+    // 面积标签
+    cText('c²', X(S / 2), Y(S / 2), `rgba(30,38,56,${1 - e})`, 'italic 600 24px "Cormorant Garamond", Georgia, serif');
+    cText('a²', X(a / 2), Y(a / 2), `rgba(30,38,56,${e})`, 'italic 600 24px "Cormorant Garamond", Georgia, serif');
+    cText('b²', X(a + b / 2), Y(a + b / 2), `rgba(30,38,56,${e})`, 'italic 600 24px "Cormorant Garamond", Georgia, serif');
+    cText('a + b', X(S / 2), Y(S) + 16, '#7d8191', SERIF);
+    cText(mode === 0 ? '赵爽弦图：空白部分 = c²' : '毕达哥拉斯拼图：空白部分 = a² + b²', X(S / 2), Y(0) - 10, '#1e2638', '600 13px "Noto Sans SC", "Microsoft YaHei", sans-serif');
+  }
+  function drawRef(L) {
+    const { ref, ru, ox, oy } = L;
+    ctx.fillStyle = 'rgba(251,248,241,.85)'; ctx.fillRect(ref.x, ref.y, ref.w, ref.h);
+    ctx.strokeStyle = 'rgba(30,38,56,.2)'; ctx.lineWidth = 1; ctx.strokeRect(ref.x, ref.y, ref.w, ref.h);
+    cText('参考三角形（拖动端点）', ref.x + ref.w / 2, ref.y + 14, '#7d8191', '12px "Noto Sans SC", "Microsoft YaHei", sans-serif');
+    const ex = ox + a * ru, ey = oy + b * ru;
+    ctx.fillStyle = 'rgba(180,71,46,.2)'; ctx.strokeStyle = '#1e2638'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ex, oy); ctx.lineTo(ox, ey); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeRect(ox, oy, 8, 8);
+    // 以边为边的三个正方形示意（缩小的 a²、b² 色块）
+    cText('a = ' + a.toFixed(1), ox + a * ru / 2, oy - 10, '#2d5b8a', SERIF);
+    cText('b = ' + b.toFixed(1), ox - 2, oy + b * ru / 2, '#3e7e68', SERIF);
+    cText('c = ' + Math.hypot(a, b).toFixed(2), ox + a * ru / 2 + 14, oy + b * ru / 2 + 12, '#b8913a', SERIF);
+    [[ex, oy, '#2d5b8a', 'a'], [ox, ey, '#3e7e68', 'b']].forEach(([x, y, col, id]) => {
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, drag === id ? 8 : 6, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#fbf8f1'; ctx.lineWidth = 1.5; ctx.stroke();
+    });
+  }
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(180,71,46,.07)'; ctx.lineWidth = 1;
+    ctx.beginPath(); for (let x = 0; x < W; x += 24) { ctx.moveTo(x, 0); ctx.lineTo(x, H); } ctx.stroke();
+    ctx.beginPath(); for (let y = 0; y < H; y += 24) { ctx.moveTo(0, y); ctx.lineTo(W, y); } ctx.stroke();
+    const L = layout(); drawMain(L); drawRef(L);
+    // 数值验证：面积均由坐标直接计算
+    const S = a + b, c = Math.hypot(a, b), c2 = shoelace([[a, 0], [S, a], [b, S], [0, b]]);
+    const sum = a * a + b * b, big = S * S;
+    $('rc').textContent = c.toFixed(2); $('ra2').textContent = (a * a).toFixed(2); $('rb2').textContent = (b * b).toFixed(2);
+    $('rs').textContent = sum.toFixed(2); $('rc2').textContent = c2.toFixed(2); $('rbig').textContent = big.toFixed(2);
+    const okEq = Math.abs(c2 - sum) < 1e-6 && Math.abs(big - 2 * a * b - c2) < 1e-6;
+    $('ok').textContent = okEq ? `验证：c² = ${c2.toFixed(2)} = a² + b² = ${sum.toFixed(2)}；(a+b)² − 2ab = ${(big - 2 * a * b).toFixed(2)}` : '数值不一致';
+  }
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; // 首帧 rAF 时间戳可能早于脚本时刻，钳制非负
+    if (visible) {
+      const target = mode;
+      if (tt !== target) { tt += Math.sign(target - tt) * dt / 1.4; if (Math.abs(target - tt) < dt / 1.4) tt = target; }
+      if (auto && !drag) { autoClock += dt; if (autoClock > 3.2) { setMode(1 - mode); } }
+      draw();
+    }
+    requestAnimationFrame(loop);
+  }
+  // 拖动参考三角形的端点
+  function pos(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+  cv.addEventListener('pointerdown', (e) => {
+    const [x, y] = pos(e), L = layout();
+    const ha = Math.hypot(x - (L.ox + a * L.ru), y - L.oy), hb = Math.hypot(x - L.ox, y - (L.oy + b * L.ru));
+    if (Math.min(ha, hb) < 24) { drag = ha <= hb ? 'a' : 'b'; cv.setPointerCapture(e.pointerId); }
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const [x, y] = pos(e), L = layout();
+    const v = drag === 'a' ? (x - L.ox) / L.ru : (y - L.oy) / L.ru;
+    const el = $(drag === 'a' ? 'sa' : 'sb'); el.value = Math.max(1, Math.min(8, Math.round(v * 10) / 10)); readParams();
+  });
+  const endDrag = () => { drag = null; };
+  cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+  $('sa').addEventListener('input', readParams); $('sb').addEventListener('input', readParams);
+  $('mA').onclick = () => setMode(0); $('mB').onclick = () => setMode(1);
+  $('auto').onclick = () => { auto = !auto; autoClock = 0; syncButtons(); };
+  $('reset').onclick = () => { $('sa').value = 3; $('sb').value = 4; readParams(); mode = 0; tt = 0; auto = !reduced(); autoClock = 0; syncButtons(); };
+  document.addEventListener('visibilitychange', () => { visible = !document.hidden; last = performance.now(); });
+  motionQuery?.addEventListener?.('change', (ev) => { if (ev.matches) { auto = false; tt = mode; syncButtons(); } });
+  window.addEventListener('resize', resize);
+  readParams(); resize(); syncButtons(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>光合作用 · PhyitE</title>
+<style>
+  :root { --paper:#f4efe4; --card:#fbf8f1; --ink:#1e2638; --ink3:#7d8191; --c:#3e7e68; --red:#b4472e; --blue:#2d5b8a; --gold:#b8913a; --green:#3e7e68; --rule:rgba(30,38,56,.15); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: grid; grid-template-columns: 1fr 300px; background: var(--paper); color: var(--ink);
+    font: 14px/1.6 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  canvas { width: 100%; height: 100%; display: block; }
+  .stage { position: relative; min-height: 0; }
+  aside { padding: 22px; border-left: 1px solid var(--rule); background: var(--card); overflow: auto; }
+  h2 { margin: 0 0 4px; font: 700 20px "Noto Serif SC", serif; }
+  .f { font: 15px "Noto Serif SC", serif; color: var(--c); margin-bottom: 12px; }
+  label { display: block; margin: 13px 0 4px; color: #4a5164; }
+  label b { float: right; font: 600 15px "Cormorant Garamond", Georgia, serif; color: var(--ink); }
+  input[type=range] { width: 100%; accent-color: var(--c); }
+  .row { display: flex; gap: 8px; margin-top: 14px; }
+  button { flex: 1; min-height: 36px; border: 1.5px solid var(--ink); border-radius: 99px; background: none; cursor: pointer; font: inherit; color: var(--ink); }
+  button.p { background: var(--ink); color: var(--paper); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .limit { margin-top: 14px; padding: 7px 12px; border-radius: 8px; background: rgba(184,145,58,.14); color: #8a6a22; font-size: 13px; text-align: center; }
+  .readout { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--rule); font: 15.5px "Cormorant Garamond", Georgia, serif; }
+  .readout div { display: flex; justify-content: space-between; }
+  .readout span:last-child { font-weight: 600; }
+  .hint { margin-top: 12px; font-size: 12px; color: var(--ink3); }
+  @media (max-width: 700px) { body { grid-template-columns: 1fr; grid-template-rows: 56vh auto; } aside { border-left: 0; border-top: 1px solid var(--rule); } }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="stage"><canvas id="cv" role="img" aria-label="光合作用限制因素动画：左侧植物在光照与二氧化碳供给下释放氧气气泡，气泡快慢代表光合速率；右侧为速率对光照强度的曲线，标出当前工作点与当前限制因素">您的浏览器不支持 Canvas。调节光照、二氧化碳与温度，观察氧气泡速率与曲线上的工作点变化。</canvas></div>
+<aside>
+  <h2>光合作用</h2>
+  <div class="f">6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂</div>
+  <label for="sL">光照强度 <b><span id="vL"></span> %</b></label><input id="sL" type="range" min="0" max="100" step="1" value="45" />
+  <label for="sC">CO₂ 浓度 <b><span id="vC"></span> %</b></label><input id="sC" type="range" min="0" max="100" step="1" value="60" />
+  <label for="sT">温度 <b><span id="vT"></span> °C</b></label><input id="sT" type="range" min="5" max="45" step="1" value="25" />
+  <div class="row"><button id="play" class="p" type="button" aria-pressed="true">暂停</button><button id="reset" type="button">重置</button></div>
+  <div class="limit" id="limit">当前限制因素：光照</div>
+  <div class="readout">
+    <div><span>相对光合速率</span><span id="rr"></span></div>
+    <div><span>O₂ 释放（示意）</span><span id="ro"></span></div>
+    <div><span>酶活性（温度因子）</span><span id="re"></span></div>
+  </div>
+  <p class="hint">速率模型：相对速率 = min(光因子, CO₂因子) × 温度因子。光因子 = 1 − e^(−0.04·光照)，CO₂因子 = 1 − e^(−0.05·浓度)，均为饱和曲线；温度因子在约 26 °C 处最高，偏离下降，超过 40 °C 后酶变性失活。曲线中出现「平台」时，光照已不是限制因素——此时提高 CO₂ 或调整温度才能继续增产，这正是限制因素分析的要点。气泡速率为示意，不代表真实化学计量。</p>
+</aside>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let W = 0, H = 0, dpr = 1, visible = !document.hidden;
+  let L = 45, C2 = 60, T = 25;
+  let running = !motionQuery?.matches;
+  let bubbles = [], spawnAcc = 0, t = 0;
+
+  const lightF = (l) => 1 - Math.exp(-0.04 * l);
+  const co2F = (c) => 1 - Math.exp(-0.05 * c);
+  const tempF = (t2) => Math.exp(-Math.pow((t2 - 26) / 11, 2)) * (t2 > 38 ? Math.max(0, (44 - t2) / 6) : 1);
+  const rateOf = (l, c, t2) => Math.min(lightF(l), co2F(c)) * tempF(t2);
+
+  function readParams() {
+    L = +$('sL').value; C2 = +$('sC').value; T = +$('sT').value;
+    $('vL').textContent = L; $('vC').textContent = C2; $('vT').textContent = T;
+  }
+  function syncButtons() {
+    $('play').setAttribute('aria-pressed', String(running));
+    $('play').textContent = running ? '暂停' : '播放';
+  }
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = cv.getBoundingClientRect(); W = r.width; H = r.height;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function layout() {
+    const pad = 12;
+    const scene = { x: pad, y: pad, w: Math.min(W * 0.5, 360), h: H - pad * 2 };
+    const graph = { x: scene.x + scene.w + pad * 2, y: pad + 14, w: W - scene.x - scene.w - pad * 3, h: H - pad * 2 - 28 };
+    return { scene, graph };
+  }
+  // —— 左侧场景 ——
+  function drawScene(lo) {
+    const { scene } = lo;
+    const sx = scene.x, sy = scene.y, sw = scene.w, sh = scene.h;
+    ctx.fillStyle = 'rgba(251,248,241,.8)';
+    ctx.beginPath(); ctx.roundRect(sx, sy, sw, sh, 12); ctx.fill();
+    ctx.strokeStyle = 'rgba(30,38,56,.3)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.roundRect(sx, sy, sw, sh, 12); ctx.stroke();
+    // 太阳（亮度随光照）
+    const sunX = sx + sw * 0.72, sunY = sy + sh * 0.18, sunR = 15 + L * 0.08;
+    const glow = ctx.createRadialGradient(sunX, sunY, 2, sunX, sunY, sunR * 2.4);
+    glow.addColorStop(0, `rgba(184,145,58,${(0.35 + L * 0.006).toFixed(2)})`);
+    glow.addColorStop(1, 'rgba(184,145,58,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(sunX, sunY, sunR * 2.4, 0, 7); ctx.fill();
+    ctx.fillStyle = `rgba(184,145,58,${(0.35 + L * 0.005).toFixed(2)})`;
+    ctx.beginPath(); ctx.arc(sunX, sunY, sunR, 0, 7); ctx.fill();
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * Math.PI * 2 + t * 0.15;
+      ctx.strokeStyle = `rgba(184,145,58,${(0.25 + L * 0.004).toFixed(2)})`; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(sunX + Math.cos(a) * (sunR + 4), sunY + Math.sin(a) * (sunR + 4));
+      ctx.lineTo(sunX + Math.cos(a) * (sunR + 11), sunY + Math.sin(a) * (sunR + 11));
+      ctx.stroke();
+    }
+    // 光照箭头（数量随光照，0 光照时无）
+    const nRays = Math.round(L / 20);
+    for (let i = 0; i < nRays; i++) {
+      const x0 = sx + sw * 0.3 + i * 16, y0 = sy + sh * 0.16 + i * 6;
+      ctx.strokeStyle = 'rgba(184,145,58,.75)'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 - 14, y0 + 26); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x0 - 14, y0 + 26); ctx.lineTo(x0 - 8, y0 + 22); ctx.moveTo(x0 - 14, y0 + 26); ctx.lineTo(x0 - 16, y0 + 18); ctx.stroke();
+    }
+    // 土壤与植株
+    const groundY = sy + sh * 0.88;
+    ctx.fillStyle = 'rgba(122,79,140,.22)';
+    ctx.beginPath(); ctx.roundRect(sx + sw * 0.3, groundY, sw * 0.4, sh * 0.07, 4); ctx.fill();
+    const stemX = sx + sw * 0.5;
+    ctx.strokeStyle = '#3e7e68'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(stemX, groundY); ctx.quadraticCurveTo(stemX + 4, sy + sh * 0.6, stemX, sy + sh * 0.42); ctx.stroke();
+    // 两片叶子
+    const leaf = (lx, ly, dir, scale) => {
+      ctx.save(); ctx.translate(lx, ly); ctx.rotate(dir * 0.5); ctx.scale(scale, scale);
+      ctx.fillStyle = `rgba(62,126,104,${(0.55 + L * 0.003).toFixed(2)})`;
+      ctx.beginPath(); ctx.ellipse(26, 0, 28, 12, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#2e5e4e'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.ellipse(26, 0, 28, 12, 0, 0, 7); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(48, 0); ctx.stroke();
+      for (let i = 1; i <= 4; i++) {
+        ctx.beginPath(); ctx.moveTo(i * 9, 0); ctx.lineTo(i * 9 + 5, -7); ctx.moveTo(i * 9, 0); ctx.lineTo(i * 9 + 5, 7); ctx.stroke();
+      }
+      ctx.restore();
+    };
+    leaf(stemX - 2, sy + sh * 0.62, -1, 1);
+    leaf(stemX + 2, sy + sh * 0.52, 1, 0.85);
+    // CO₂ 进入箭头（厚度随浓度）
+    const nCo2 = Math.round(C2 / 25);
+    for (let i = 0; i < nCo2; i++) {
+      const x0 = sx + sw * 0.14, y0 = sy + sh * 0.48 + i * 15;
+      ctx.strokeStyle = 'rgba(45,91,138,.8)'; ctx.lineWidth = 1 + C2 * 0.02;
+      ctx.beginPath(); ctx.moveTo(x0 - 22, y0); ctx.lineTo(x0 + 4, y0); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x0 + 4, y0); ctx.lineTo(x0 - 3, y0 - 4); ctx.moveTo(x0 + 4, y0); ctx.lineTo(x0 - 3, y0 + 4); ctx.stroke();
+    }
+    ctx.fillStyle = '#2d5b8a'; ctx.font = '11px "Noto Sans SC", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+    ctx.fillText('CO₂', sx + sw * 0.1, sy + sh * 0.44);
+    // 气泡（从叶间升起，速率随光合速率；限流避免堆积）
+    const rate = rateOf(L, C2, T);
+    if (running && bubbles.length < 36) {
+      spawnAcc += rate * 4.5 * (1 / 60);
+      while (spawnAcc >= 1) {
+        spawnAcc -= 1;
+        bubbles.push({ x: stemX + (Math.random() * 90 - 35), y: sy + sh * (0.42 + Math.random() * 0.22), r: 2 + Math.random() * 2.2, v: 18 + rate * 34, sway: Math.random() * 7 });
+      }
+    }
+    ctx.strokeStyle = 'rgba(45,91,138,.7)'; ctx.lineWidth = 1.2;
+    for (const b2 of bubbles) {
+      ctx.beginPath(); ctx.arc(b2.x + Math.sin(t * 2 + b2.sway) * 4, b2.y, b2.r, 0, 7); ctx.stroke();
+    }
+    // O₂ 标签
+    ctx.fillStyle = '#2d5b8a'; ctx.textBaseline = 'bottom';
+    ctx.fillText('O₂ ↑', sx + sw * 0.68, sy + sh * 0.4);
+  }
+  // —— 右侧曲线：速率 vs 光照（当前 CO₂/温度） ——
+  function drawGraph(lo) {
+    const { graph } = lo;
+    const gx = graph.x, gy = graph.y, gw = graph.w, gh = graph.h;
+    ctx.fillStyle = 'rgba(251,248,241,.85)'; ctx.fillRect(gx, gy, gw, gh);
+    ctx.strokeStyle = 'rgba(30,38,56,.25)'; ctx.lineWidth = 1; ctx.strokeRect(gx, gy, gw, gh);
+    ctx.fillStyle = '#7d8191'; ctx.font = '12px "Noto Sans SC", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText('相对光合速率 — 光照强度（当前 CO₂ 与温度）', gx + gw / 2, gy - 3);
+    const X = (l) => gx + 8 + (l / 100) * (gw - 20), Y = (r) => gy + gh - 8 - r * (gh - 30);
+    // 当前温度/CO₂ 决定的饱和平台（渐近线）
+    const plateau = co2F(C2) * tempF(T);
+    ctx.strokeStyle = 'rgba(184,145,58,.6)'; ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.moveTo(X(0), Y(plateau)); ctx.lineTo(X(100), Y(plateau)); ctx.stroke();
+    ctx.setLineDash([]);
+    // 曲线
+    ctx.strokeStyle = '#3e7e68'; ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    for (let l = 0; l <= 100; l += 2) {
+      const r = rateOf(l, C2, T);
+      l ? ctx.lineTo(X(l), Y(r)) : ctx.moveTo(X(l), Y(r));
+    }
+    ctx.stroke();
+    // 当前工作点
+    const r0 = rateOf(L, C2, T);
+    ctx.fillStyle = '#b4472e';
+    ctx.beginPath(); ctx.arc(X(L), Y(r0), 5.5, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(180,71,46,.4)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(X(L), gy + gh - 8); ctx.lineTo(X(L), Y(r0)); ctx.moveTo(gx + 8, Y(r0)); ctx.lineTo(X(L), Y(r0)); ctx.stroke();
+    // 轴
+    ctx.strokeStyle = 'rgba(30,38,56,.6)'; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(gx + 8, gy + gh - 8); ctx.lineTo(gx + gw - 8, gy + gh - 8); ctx.moveTo(gx + 8, gy + 4); ctx.lineTo(gx + 8, gy + gh - 8); ctx.stroke();
+    ctx.fillStyle = '#7d8191'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText('光照 →', gx + gw - 52, gy + gh - 22);
+    ctx.save(); ctx.translate(gx + 14, gy + 26); ctx.fillText('速率', -8, 0); ctx.restore();
+  }
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(62,126,104,.06)'; ctx.lineWidth = 1;
+    ctx.beginPath(); for (let x = 0; x < W; x += 26) { ctx.moveTo(x, 0); ctx.lineTo(x, H); } ctx.stroke();
+    const lo = layout();
+    drawScene(lo); drawGraph(lo);
+    const rate = rateOf(L, C2, T);
+    $('rr').textContent = (rate * 100).toFixed(1) + ' %';
+    $('ro').textContent = (rate * 28).toFixed(1) + ' 个/10 s（示意）';
+    $('re').textContent = (tempF(T) * 100).toFixed(0) + ' %';
+    // 限制因素
+    const lf = lightF(L), cf = co2F(C2), tf = tempF(T);
+    let lim;
+    if (rate < 0.01) lim = T > 38 ? '温度过高（酶已失活）' : '光照与 CO₂ 俱缺';
+    else if (tf < Math.min(lf, cf)) lim = T > 26 ? '温度偏高' : '温度偏低';
+    else lim = lf < cf ? '光照强度' : 'CO₂ 浓度';
+    $('limit').textContent = `当前限制因素：${lim}`;
+  }
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; // 首帧 rAF 时间戳可能早于脚本时刻，钳制非负
+    if (visible) {
+      t += dt;
+      if (running) for (const b2 of bubbles) b2.y -= b2.v * dt;
+      bubbles = bubbles.filter((b2) => b2.y > layout().scene.y + 14);
+      draw();
+    }
+    requestAnimationFrame(loop);
+  }
+  ['sL', 'sC', 'sT'].forEach((id) => $(id).addEventListener('input', readParams));
+  $('play').onclick = () => { running = !running; syncButtons(); };
+  $('reset').onclick = () => {
+    $('sL').value = 45; $('sC').value = 60; $('sT').value = 25;
+    readParams(); bubbles = [];
+  };
+  document.addEventListener('visibilitychange', () => { visible = !document.hidden; last = performance.now(); });
+  motionQuery?.addEventListener?.('change', (ev) => { if (ev.matches) { running = false; syncButtons(); } });
+  window.addEventListener('resize', resize);
+  readParams(); resize(); syncButtons(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

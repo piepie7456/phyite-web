@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>电磁感应与楞次定律 · PhyitE</title>
+<style>
+  :root { --paper:#f4efe4; --card:#fbf8f1; --ink:#1e2638; --ink3:#7d8191; --c:#2d5b8a; --red:#b4472e; --blue:#2d5b8a; --gold:#b8913a; --green:#3e7e68; --rule:rgba(30,38,56,.15); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: grid; grid-template-columns: 1fr 300px; background: var(--paper); color: var(--ink);
+    font: 14px/1.6 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .stage { position: relative; min-height: 0; }
+  canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+  aside { padding: 18px 22px; border-left: 1px solid var(--rule); background: var(--card); overflow: auto; }
+  h2 { margin: 0 0 2px; font: 700 20px "Noto Serif SC", serif; }
+  .f { font: italic 20px "Cormorant Garamond", Georgia, serif; color: var(--c); margin-bottom: 4px; }
+  label { display: block; margin: 12px 0 2px; color: #4a5164; }
+  label b { float: right; font: 600 16px "Cormorant Garamond", Georgia, serif; color: var(--ink); }
+  input[type=range] { width: 100%; accent-color: var(--c); }
+  .row { display: flex; gap: 8px; margin-top: 14px; }
+  button { flex: 1; height: 36px; border: 1.5px solid var(--ink); border-radius: 99px; background: none; cursor: pointer; font: inherit; color: var(--ink); }
+  button.p { background: var(--ink); color: var(--paper); }
+  button[aria-pressed=true]:not(.p) { background: var(--c); border-color: var(--c); color: var(--paper); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .readout { margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--rule); font: 16px "Cormorant Garamond", Georgia, serif; }
+  .readout div { display: flex; justify-content: space-between; }
+  .readout span:last-child { font-weight: 600; }
+  .lenz { margin-top: 12px; padding: 8px 10px; border-left: 3px solid var(--gold); background: var(--paper); font-size: 13px; min-height: 66px; }
+  .hint { margin-top: 12px; font-size: 12px; color: var(--ink3); }
+  @media (max-width: 700px) { body { grid-template-columns: 1fr; grid-template-rows: 56vh auto; } aside { border-left: 0; border-top: 1px solid var(--rule); } }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="stage"><canvas id="cv" role="img" aria-label="电磁感应动画：条形磁铁穿过线圈，电流表指针随感应电动势偏转，下方滚动绘制感应电动势随时间变化的曲线，可用鼠标或触摸拖动磁铁">您的浏览器不支持 Canvas。磁铁靠近或离开线圈时磁通量变化，线圈中产生感应电动势 ε = −N·ΔΦ/Δt。</canvas></div>
+<aside>
+  <h2>电磁感应与楞次定律</h2>
+  <div class="f">ε = −N · dΦ/dt</div>
+  <label for="N">线圈匝数 N <b><span id="vN"></span> 匝</b></label><input id="N" type="range" min="10" max="500" step="10" value="100" />
+  <label for="S">磁铁强度 Φ₀ <b><span id="vS"></span> mWb</b></label><input id="S" type="range" min="0.2" max="3" step="0.1" value="1" />
+  <label for="V">自动往复速度 <b><span id="vV"></span> ×</b></label><input id="V" type="range" min="0.2" max="3" step="0.1" value="1" />
+  <div class="row"><button id="auto" type="button" aria-pressed="true">自动往复：开</button></div>
+  <div class="row"><button id="play" class="p" type="button" aria-pressed="true">暂停</button><button id="reset" type="button">重置</button></div>
+  <div class="readout">
+    <div><span>磁铁位置 x</span><span id="rx"></span></div>
+    <div><span>磁通量 Φ</span><span id="rp"></span></div>
+    <div><span>感应电动势 ε</span><span id="re"></span></div>
+    <div><span>峰值 |ε|</span><span id="rm"></span></div>
+  </div>
+  <div class="lenz" id="lenz" aria-live="off"></div>
+  <p class="hint">模型：磁铁视为磁偶极子，沿轴线穿过半径 a = 3 cm 的单匝圆环的磁通 Φ = Φ₀·a³ / (a² + x²)^{3/2}（Φ₀ 为磁铁在线圈中心时的通量），再乘匝数 N。ε 用相邻 1/240 s 的差分 −N·ΔΦ/Δt 数值求得并轻度平滑；忽略线圈自感、感应电流对磁铁的反作用以及磁铁有限长度，磁感线仅为示意。拖动磁铁时 ε 取决于你移动的快慢。</p>
+</aside>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const A = 3, AMP = 11, MLEN = 6, MTH = 2.4, STEP = 1 / 240, SPAN = 6; // 单位 cm / s
+  const P = { N: 100, S: 1, V: 1 };
+  let W = 0, H = 0, dpr = 1, running = !motionQuery?.matches, auto = !motionQuery?.matches, dragging = false;
+  let visible = !document.hidden, last = performance.now();
+  let x, target, phase, simT, phiPrev, eps, epsF, hist, acc, peak, scaleY;
+
+  const flux = (px) => P.S * A ** 3 / (A * A + px * px) ** 1.5;
+  function readParams() {
+    P.N = +$('N').value; P.S = +$('S').value; P.V = +$('V').value;
+    $('vN').textContent = P.N; $('vS').textContent = P.S.toFixed(1); $('vV').textContent = P.V.toFixed(1);
+  }
+  function reset() {
+    phase = 0; x = auto ? 0 : -AMP * 0.8; target = x; simT = 0; phiPrev = flux(x); eps = 0; epsF = 0; hist = []; acc = 0; peak = 0; scaleY = 100;
+  }
+  function syncButtons() {
+    $('play').textContent = running ? '暂停' : '继续'; $('play').setAttribute('aria-pressed', String(running));
+    $('auto').textContent = '自动往复：' + (auto ? '开' : '关'); $('auto').setAttribute('aria-pressed', String(auto));
+  }
+  function stepSim() {
+    if (dragging) x += (target - x) * 0.35;
+    else if (auto) { phase += STEP * P.V * 1.6; x = AMP * Math.sin(phase); }
+    const ph = flux(x);
+    eps = -P.N * (ph - phiPrev) / STEP; phiPrev = ph; // mWb/s × 匝 = mV
+    epsF += (eps - epsF) * 0.25;
+    simT += STEP;
+    acc += STEP;
+    if (acc >= 1 / 60) { acc -= 1 / 60; hist.push({ t: simT, e: epsF }); while (hist.length && hist[0].t < simT - SPAN) hist.shift(); }
+    peak = Math.max(peak * 0.9998, Math.abs(epsF));
+  }
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = cv.getBoundingClientRect(); W = r.width; H = r.height;
+    cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  const sceneH = () => H * 0.6;
+  const px = () => Math.min((W - 40) / (2 * AMP + MLEN), 30); // 像素 / cm
+  function fieldLines(mx, my, s) {
+    // 偶极子磁感线：r = L sin²φ，绕磁铁中心，N 极在右（+x）
+    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(45,91,138,.35)';
+    [2.2, 3.6, 5.4, 7.8].forEach((L) => {
+      for (const sg of [-1, 1]) {
+        ctx.beginPath();
+        for (let i = 0; i <= 60; i++) {
+          const f = 0.05 + (Math.PI - 0.1) * i / 60, r = L * Math.sin(f) ** 2 * s;
+          const lx = r * Math.cos(f), ly = sg * r * Math.sin(f);
+          i ? ctx.lineTo(mx + lx, my + ly) : ctx.moveTo(mx + lx, my + ly);
+        }
+        ctx.stroke();
+      }
+    });
+  }
+  function coilBack(cx, cy, s, n, back) {
+    const ry = A * s, rx = ry * 0.28;
+    ctx.lineWidth = 2.2; ctx.strokeStyle = '#b8913a';
+    for (let i = 0; i < n; i++) {
+      const dx = (i - (n - 1) / 2) * 5;
+      ctx.beginPath(); ctx.ellipse(cx + dx, cy, rx, ry, 0, back ? Math.PI * 1.5 : Math.PI * 0.5, back ? Math.PI * 2.5 : Math.PI * 1.5); ctx.stroke();
+    }
+  }
+  function gauge(gx, gy, r, v) {
+    ctx.fillStyle = '#fbf8f1'; ctx.strokeStyle = '#1e2638'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(gx, gy, r, Math.PI, 0); ctx.lineTo(gx + r, gy + 10); ctx.lineTo(gx - r, gy + 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.lineWidth = 1; ctx.strokeStyle = '#7d8191';
+    for (let k = -4; k <= 4; k++) {
+      const a = -Math.PI / 2 + k * 0.28; ctx.beginPath();
+      ctx.moveTo(gx + r * 0.78 * Math.sin(a + Math.PI / 2 - Math.PI / 2 + 0) * 0 + r * 0.78 * Math.sin(k * 0.28), gy - r * 0.78 * Math.cos(k * 0.28));
+      ctx.lineTo(gx + r * 0.92 * Math.sin(k * 0.28), gy - r * 0.92 * Math.cos(k * 0.28)); ctx.stroke();
+    }
+    const defl = Math.tanh(v / Math.max(60, peak * 0.5 + 1)) * 1.1;
+    ctx.strokeStyle = '#b4472e'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(gx, gy);
+    ctx.lineTo(gx + r * 0.85 * Math.sin(defl), gy - r * 0.85 * Math.cos(defl)); ctx.stroke();
+    ctx.fillStyle = '#1e2638'; ctx.beginPath(); ctx.arc(gx, gy, 4, 0, 7); ctx.fill();
+    ctx.font = '600 14px "Cormorant Garamond", Georgia, serif'; ctx.fillText('0', gx - 3, gy - r - 4); ctx.fillText('G', gx - 4, gy + 6 + 14);
+    ctx.fillStyle = '#7d8191'; ctx.fillText('−', gx - r + 6, gy - 6); ctx.fillText('+', gx + r - 14, gy - 6);
+  }
+  function draw() {
+    const s = px(), cx = W / 2, cy = sceneH() * 0.55, mx = cx + x * s;
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(45,91,138,.07)'; ctx.lineWidth = 1;
+    for (let gx = 0; gx < W; gx += 24) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+    for (let gy = 0; gy < H; gy += 24) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+    const n = Math.min(8, Math.ceil(P.N / 60));
+    coilBack(cx, cy, s, n, true);
+    fieldLines(mx, cy, s);
+    // 磁铁（左 S 蓝，右 N 红）
+    const mw = MLEN * s, mh = MTH * s;
+    ctx.fillStyle = '#2d5b8a'; ctx.fillRect(mx - mw / 2, cy - mh / 2, mw / 2, mh);
+    ctx.fillStyle = '#b4472e'; ctx.fillRect(mx, cy - mh / 2, mw / 2, mh);
+    ctx.strokeStyle = '#1e2638'; ctx.lineWidth = 1.6; ctx.strokeRect(mx - mw / 2, cy - mh / 2, mw, mh);
+    ctx.fillStyle = '#fbf8f1'; ctx.font = '700 15px "Noto Serif SC", serif'; ctx.fillText('S', mx - mw / 4 - 5, cy + 5); ctx.fillText('N', mx + mw / 4 - 5, cy + 5);
+    coilBack(cx, cy, s, n, false);
+    // 感应电流方向：在线圈前侧画箭头（ε>0 前侧向上）
+    const ry = A * s, flow = epsF, mag = Math.min(1, Math.abs(flow) / Math.max(60, peak));
+    if (mag > 0.03) {
+      const dir = flow > 0 ? -1 : 1, ay = cy + dir * ry * 0.35;
+      ctx.fillStyle = '#3e7e68'; ctx.globalAlpha = 0.4 + 0.6 * mag;
+      ctx.beginPath(); ctx.moveTo(cx + n * 3 + 8, ay); ctx.lineTo(cx + n * 3 - 2, ay - dir * 9 - 0); ctx.lineTo(cx + n * 3 + 18, ay - dir * 9); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    // 导线连电流表
+    const gx = W - 90, gy = 70;
+    ctx.strokeStyle = '#1e2638'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(cx - n * 2.5, cy - ry); ctx.lineTo(cx - n * 2.5, 28); ctx.lineTo(gx - 40, 28); ctx.lineTo(gx - 40, gy + 10);
+    ctx.moveTo(cx + n * 2.5, cy - ry); ctx.lineTo(cx + n * 2.5, 18); ctx.lineTo(gx + 40, 18); ctx.lineTo(gx + 40, gy + 10); ctx.stroke();
+    gauge(gx, gy, 42, epsF);
+    ctx.fillStyle = '#7d8191'; ctx.font = '13px "Noto Sans SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText(dragging ? '拖动中' : '可拖动磁铁', mx - 28, cy + mh / 2 + 22);
+    // ε–t 曲线
+    const top = sceneH() + 14, ph = H - top - 14, left = 56, right = W - 16, mid = top + ph / 2;
+    ctx.fillStyle = 'rgba(251,248,241,.9)'; ctx.fillRect(left - 46, top - 6, right - left + 56, ph + 12);
+    ctx.strokeStyle = 'rgba(30,38,56,.5)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(left, top); ctx.lineTo(left, top + ph); ctx.moveTo(left, mid); ctx.lineTo(right, mid); ctx.stroke();
+    ctx.fillStyle = '#7d8191'; ctx.font = 'italic 15px "Cormorant Garamond", Georgia, serif'; ctx.fillText('ε', left - 14, top + 12); ctx.fillText('t', right - 8, mid - 6);
+    const want = Math.max(80, peak * 1.15); scaleY += (want - scaleY) * 0.05;
+    ctx.font = '12px "Cormorant Garamond", Georgia, serif'; ctx.fillText(`+${scaleY.toFixed(0)} mV`, 4, top + 10); ctx.fillText(`−${scaleY.toFixed(0)}`, 18, top + ph - 2);
+    ctx.strokeStyle = '#b4472e'; ctx.lineWidth = 1.8; ctx.beginPath();
+    hist.forEach((p, i) => {
+      const hx = left + (p.t - (simT - SPAN)) / SPAN * (right - left), hy = mid - Math.max(-1, Math.min(1, p.e / scaleY)) * (ph / 2 - 4);
+      i ? ctx.lineTo(hx, hy) : ctx.moveTo(hx, hy);
+    });
+    ctx.stroke();
+    // 读数与楞次定律说明
+    $('rx').textContent = x.toFixed(1) + ' cm'; $('rp').textContent = (flux(x)).toFixed(2) + ' mWb';
+    $('re').textContent = epsF.toFixed(0) + ' mV'; $('rm').textContent = peak.toFixed(0) + ' mV';
+    const rate = -epsF / Math.max(P.N, 1); // = dΦ/dt（mWb/s）
+    const L = $('lenz');
+    if (Math.abs(epsF) < Math.max(8, peak * 0.03)) L.textContent = '磁通量几乎不变（磁铁静止或位于线圈中心附近），感应电动势接近 0。';
+    else if (rate > 0) L.textContent = '线圈中向右的磁通量在增大，感应电流的磁场方向向左，阻碍磁通量增大（楞次定律：来拒）。';
+    else L.textContent = '线圈中向右的磁通量在减小，感应电流的磁场方向向右，阻碍磁通量减小（楞次定律：去留）。';
+  }
+  function loop(now) {
+    if (!visible) { last = now; requestAnimationFrame(loop); return; }
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; // 首帧 rAF 时间戳可能早于脚本时刻，钳制非负
+    if (running) { const n = Math.round(dt / STEP); for (let i = 0; i < n; i++) stepSim(); }
+    draw(); requestAnimationFrame(loop);
+  }
+  // 拖动磁铁
+  const toX = (e) => { const r = cv.getBoundingClientRect(); return (e.clientX - r.left - W / 2) / px(); };
+  cv.addEventListener('pointerdown', (e) => {
+    const r = cv.getBoundingClientRect(), s = px(), cy = sceneH() * 0.55;
+    if (Math.abs(toX(e) - x) < MLEN / 2 + 1 && Math.abs(e.clientY - r.top - cy) < MTH * s + 20) {
+      dragging = true; auto = false; running = true; target = x; cv.setPointerCapture(e.pointerId); syncButtons();
+    }
+  });
+  cv.addEventListener('pointermove', (e) => { if (dragging) target = Math.max(-AMP * 1.05, Math.min(AMP * 1.05, toX(e))); });
+  const end = () => { dragging = false; };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  ['N', 'S', 'V'].forEach((id) => $(id).addEventListener('input', () => { readParams(); phiPrev = flux(x); }));
+  $('auto').onclick = () => {
+    auto = !auto;
+    if (auto) { phase = Math.asin(Math.max(-1, Math.min(1, x / AMP))); running = true; }
+    syncButtons();
+  };
+  $('play').onclick = () => { running = !running; syncButtons(); };
+  $('reset').onclick = () => {
+    $('N').value = 100; $('S').value = 1; $('V').value = 1; auto = !motionQuery?.matches; readParams(); reset(); syncButtons();
+  };
+  document.addEventListener('visibilitychange', () => { visible = !document.hidden; last = performance.now(); });
+  motionQuery?.addEventListener?.('change', (e) => { if (e.matches) { running = false; syncButtons(); } });
+  window.addEventListener('resize', resize);
+  readParams(); reset(); resize(); syncButtons(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

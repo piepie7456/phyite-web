@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>一次函数 y = kx + b · PhyitE</title>
+<style>
+  :root { --paper:#f4efe4; --card:#fbf8f1; --ink:#1e2638; --ink3:#7d8191; --c:#b4472e; --blue:#2d5b8a; --gold:#b8913a; --green:#3e7e68; --rule:rgba(30,38,56,.15); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: grid; grid-template-columns: 1fr 300px; background: var(--paper); color: var(--ink);
+    font: 14px/1.6 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+  .stage { position: relative; min-height: 0; }
+  aside { padding: 22px; border-left: 1px solid var(--rule); background: var(--card); overflow: auto; }
+  h2 { margin: 0 0 4px; font: 700 20px "Noto Serif SC", serif; }
+  .f { font: italic 22px "Cormorant Garamond", Georgia, serif; color: var(--c); margin-bottom: 14px; }
+  label { display: block; margin: 14px 0 4px; color: #4a5164; }
+  label b { float: right; font: 600 16px "Cormorant Garamond", Georgia, serif; color: var(--ink); }
+  input[type=range] { width: 100%; accent-color: var(--c); }
+  .row { display: flex; gap: 8px; margin-top: 18px; }
+  button { flex: 1; min-height: 36px; border: 1.5px solid var(--ink); border-radius: 99px; background: none; cursor: pointer; font: inherit; color: var(--ink); }
+  button.p { background: var(--ink); color: var(--paper); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .readout { margin-top: 18px; padding-top: 12px; border-top: 1px dashed var(--rule); font: 16px "Cormorant Garamond", Georgia, serif; }
+  .readout div { display: flex; justify-content: space-between; }
+  .readout span:last-child { font-weight: 600; }
+  .hint { margin-top: 14px; font-size: 12px; color: var(--ink3); }
+  @media (max-width: 700px) { body { grid-template-columns: 1fr; grid-template-rows: 56vh auto; } aside { border-left: 0; border-top: 1px solid var(--rule); } }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="stage"><canvas id="cv" role="img" aria-label="一次函数 y = kx + b 图像：坐标系中一条直线随斜率 k 与截距 b 变化而旋转、平移，附斜率三角形示意；可沿竖直方向拖动直线改变截距">您的浏览器不支持 Canvas。坐标系中直线 y = kx + b 随 k、b 变化旋转与平移。</canvas></div>
+<aside>
+  <h2>一次函数</h2>
+  <div class="f">y = kx + b</div>
+  <label for="sk">斜率 k <b><span id="vk"></span></b></label><input id="sk" type="range" min="-3" max="3" step="0.1" value="1" />
+  <label for="sb">截距 b <b><span id="vb"></span></b></label><input id="sb" type="range" min="-5" max="5" step="0.1" value="1" />
+  <div class="row"><button id="demo" class="p" type="button" aria-pressed="false">自动演示</button><button id="reset" type="button">重置</button></div>
+  <div class="readout">
+    <div><span>解析式</span><span id="rf"></span></div>
+    <div><span>倾角 θ</span><span id="rth"></span></div>
+    <div><span>与 x 轴交点</span><span id="rx"></span></div>
+    <div><span>增减性</span><span id="rt"></span></div>
+  </div>
+  <p class="hint">斜率三角形：横坐标每增加 1，纵坐标增加 k。k &gt; 0 时直线从左下到右上（y 随 x 增大而增大），k &lt; 0 相反；b 是直线与 y 轴交点的纵坐标。直接在画面里沿竖直方向拖动直线可改变 b；自动演示会先旋转（扫 k）再平移（扫 b）。</p>
+</aside>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const SERIF = 'italic 17px "Cormorant Garamond", Georgia, serif';
+  let W = 0, H = 0, dpr = 1, visible = !document.hidden;
+  let k = 1, b = 1, demo = false, clock = 0, drag = false;
+  // 自动演示参数：k 从当前值扫到极值再回摆，随后扫 b
+  let demoStage = 0, demoTargetK = 1, demoTargetB = 1;
+
+  function readParams() {
+    k = +$('sk').value; b = +$('sb').value;
+    $('vk').textContent = k.toFixed(1); $('vb').textContent = b.toFixed(1);
+  }
+  function syncButtons() {
+    $('demo').setAttribute('aria-pressed', String(demo));
+    $('demo').textContent = demo ? '停止演示' : '自动演示';
+  }
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = cv.getBoundingClientRect(); W = r.width; H = r.height;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  // 世界坐标：x ∈ [-9, 9]，按画布比例定 y 范围，保持单位纵横一致
+  function view() {
+    const xr = 9, u = W / (2 * xr), yr = H / (2 * u);
+    return { xr, yr, u, X: (x) => W / 2 + x * u, Y: (y) => H / 2 - y * u };
+  }
+  function drawGrid(v) {
+    ctx.strokeStyle = 'rgba(45,91,138,.08)'; ctx.lineWidth = 1;
+    for (let x = Math.ceil(-v.xr); x <= v.xr; x++) { ctx.beginPath(); ctx.moveTo(v.X(x), 0); ctx.lineTo(v.X(x), H); ctx.stroke(); }
+    for (let y = Math.ceil(-v.yr); y <= v.yr; y++) { ctx.beginPath(); ctx.moveTo(0, v.Y(y)); ctx.lineTo(W, v.Y(y)); ctx.stroke(); }
+    // 坐标轴与箭头
+    ctx.strokeStyle = 'rgba(30,38,56,.75)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(0, v.Y(0)); ctx.lineTo(W, v.Y(0)); ctx.moveTo(v.X(0), 0); ctx.lineTo(v.X(0), H); ctx.stroke();
+    ctx.fillStyle = 'rgba(30,38,56,.75)';
+    ctx.beginPath(); ctx.moveTo(W - 2, v.Y(0)); ctx.lineTo(W - 12, v.Y(0) - 5); ctx.lineTo(W - 12, v.Y(0) + 5); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(v.X(0), 2); ctx.lineTo(v.X(0) - 5, 12); ctx.lineTo(v.X(0) + 5, 12); ctx.fill();
+    ctx.fillStyle = '#7d8191'; ctx.font = SERIF; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText('x', W - 16, v.Y(0) + 8);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('y', v.X(0) + 10, 14);
+    for (let x = -8; x <= 8; x += 2) { if (x) { ctx.fillText(String(x), v.X(x), v.Y(0) + 6); } }
+  }
+  function drawLine(v) {
+    const X = v.X, Y = v.Y;
+    const y1 = k * (-v.xr) + b, y2 = k * v.xr + b;
+    // 斜率三角形：从 (1, y(1)) 走 Δx=1 到 (2, y(1))，再竖直上升到 (2, y(2))
+    if (Math.abs(k) > 0.05) {
+      const x1 = 1, xa = 2, ya = k * x1 + b, yb = k * xa + b;
+      ctx.strokeStyle = 'rgba(45,91,138,.9)'; ctx.lineWidth = 1.4; ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(X(x1), Y(ya)); ctx.lineTo(X(xa), Y(ya)); ctx.lineTo(X(xa), Y(yb)); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(45,91,138,.12)';
+      ctx.beginPath(); ctx.moveTo(X(x1), Y(ya)); ctx.lineTo(X(xa), Y(ya)); ctx.lineTo(X(xa), Y(yb)); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#2d5b8a'; ctx.font = SERIF; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.fillText('Δx = 1', X(x1 + 0.5), Y(ya) + (k > 0 ? 2 : -2));
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText('Δy = ' + k.toFixed(1), X(xa) + 6, Y((ya + yb) / 2));
+    }
+    // 与坐标轴交点
+    if (Math.abs(k) > 1e-6) {
+      const x0 = -b / k;
+      if (Math.abs(x0) <= v.xr + 1) { ctx.fillStyle = '#b8913a'; ctx.beginPath(); ctx.arc(X(x0), Y(0), 5, 0, 7); ctx.fill(); }
+    }
+    ctx.fillStyle = '#b4472e'; ctx.beginPath(); ctx.arc(X(0), Y(b), 5, 0, 7); ctx.fill();
+    // 直线本体（画在交点之上，颜色为主色）
+    ctx.strokeStyle = '#b4472e'; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.moveTo(X(-v.xr), Y(y1)); ctx.lineTo(X(v.xr), Y(y2)); ctx.stroke();
+    // 解析式标签跟随直线
+    ctx.fillStyle = '#b4472e'; ctx.font = 'italic 600 18px "Cormorant Garamond", Georgia, serif';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+    const lx = k > 0 ? -v.xr + 0.4 : v.xr - 3.4, ly = k * lx + b;
+    const sx = Math.max(14, Math.min(W - 150, X(lx))), sy = Math.max(22, Math.min(H - 10, Y(ly) - 8));
+    ctx.fillText(`y = ${k.toFixed(1)}x ${b < 0 ? '−' : '+'} ${Math.abs(b).toFixed(1)}`, sx, sy);
+  }
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    const v = view();
+    drawGrid(v); drawLine(v);
+    $('rf').textContent = `y = ${k.toFixed(1)}x ${b < 0 ? '−' : '+'} ${Math.abs(b).toFixed(1)}`;
+    $('rth').textContent = (Math.atan(k) * 180 / Math.PI).toFixed(1) + '°';
+    $('rx').textContent = Math.abs(k) > 1e-6 ? `( ${x0.toFixed(2)}, 0 )` : '（无，平行于 x 轴）';
+    $('rt').textContent = k > 0 ? 'y 随 x 增大而增大' : k < 0 ? 'y 随 x 增大而减小' : 'y = b（常函数）';
+  }
+  // 自动演示：0 = 扫 k，1 = 扫 b，各自在极值间往返
+  function stepDemo(dt) {
+    clock += dt;
+    if (clock < 2.6) return;
+    clock = 0;
+    if (demoStage === 0) { demoTargetK = demoTargetK > 0 ? -3 : 3; }
+    else { demoTargetB = demoTargetB > 0 ? -5 : 5; }
+  }
+  function easeTo(cur, target, dt, speed) {
+    const d = target - cur;
+    const step = Math.sign(d) * Math.min(Math.abs(d), speed * dt);
+    return cur + step;
+  }
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; // 首帧 rAF 时间戳可能早于脚本时刻，钳制非负
+    if (visible && demo && !drag) {
+      stepDemo(dt);
+      if (demoStage === 0) {
+        k = easeTo(k, demoTargetK, dt, 1.6);
+        $('sk').value = k;
+        if (Math.abs(k - demoTargetK) < 0.02) { demoStage = 1; clock = 0; }
+      } else {
+        b = easeTo(b, demoTargetB, dt, 2.4);
+        $('sb').value = b;
+        if (Math.abs(b - demoTargetB) < 0.03) { demoStage = 0; clock = 0; }
+      }
+      $('vk').textContent = k.toFixed(1); $('vb').textContent = b.toFixed(1);
+      draw();
+    }
+    requestAnimationFrame(loop);
+  }
+  // 沿竖直方向拖动直线：把指针的 y 反算为新的 b
+  function pos(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+  cv.addEventListener('pointerdown', (e) => {
+    const [x, y] = pos(e), v = view();
+    // 直线在屏幕坐标下的纵坐标：Y(k*xw + b)，xw = (x - W/2)/u；距离小于 18px 视为抓住直线
+    const xw = (x - W / 2) / v.u, sy = H / 2 - (k * xw + b) * v.u;
+    if (Math.abs(y - sy) < 18) { drag = true; cv.setPointerCapture(e.pointerId); }
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const [x, y] = pos(e), v = view();
+    // 拖动时保持指针抓取点跟随直线，等价于 b_new = yw − k·xw
+    const xpw = (x - W / 2) / v.u, ypw = (H / 2 - y) / v.u;
+    b = Math.max(-5, Math.min(5, Math.round((ypw - k * xpw) * 10) / 10));
+    $('sb').value = b; $('vb').textContent = b.toFixed(1);
+    draw();
+  });
+  const endDrag = () => { drag = false; };
+  cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+  $('sk').addEventListener('input', () => { readParams(); demo = false; syncButtons(); draw(); });
+  $('sb').addEventListener('input', () => { readParams(); demo = false; syncButtons(); draw(); });
+  $('demo').onclick = () => {
+    demo = !demo; demoStage = Math.abs(k) > 2.9 ? 1 : 0; clock = 0;
+    demoTargetK = k > 0 ? -3 : 3; demoTargetB = b > 0 ? -5 : 5; syncButtons();
+  };
+  $('reset').onclick = () => { $('sk').value = 1; $('sb').value = 1; readParams(); demo = false; syncButtons(); draw(); };
+  document.addEventListener('visibilitychange', () => { visible = !document.hidden; last = performance.now(); });
+  motionQuery?.addEventListener?.('change', (ev) => { if (ev.matches) { demo = false; syncButtons(); } });
+  window.addEventListener('resize', () => { resize(); draw(); });
+  readParams(); resize(); syncButtons(); draw(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

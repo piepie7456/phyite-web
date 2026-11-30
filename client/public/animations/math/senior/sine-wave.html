@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>正弦型函数 · PhyitE</title>
+<style>
+  :root { --paper:#f4efe4; --card:#fbf8f1; --ink:#1e2638; --ink3:#7d8191; --c:#b4472e; --blue:#2d5b8a; --gold:#b8913a; --rule:rgba(30,38,56,.15); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: grid; grid-template-columns: 1fr 280px; background: var(--paper); color: var(--ink);
+    font: 14px/1.6 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .stage { position: relative; min-height: 0; }
+  canvas { width: 100%; height: 100%; display: block; }
+  aside { padding: 22px; border-left: 1px solid var(--rule); background: var(--card); overflow: auto; }
+  h2 { margin: 0 0 4px; font: 700 20px "Noto Serif SC", serif; }
+  .f { font: italic 22px "Cormorant Garamond", Georgia, serif; color: var(--c); margin-bottom: 18px; }
+  label { display: block; margin: 16px 0 4px; color: #4a5164; }
+  label b { float: right; font: 600 16px "Cormorant Garamond", Georgia, serif; color: var(--ink); }
+  input[type=range] { width: 100%; accent-color: var(--c); }
+  .chk { display: flex; gap: 8px; align-items: center; margin-top: 16px; cursor: pointer; }
+  .chk input { accent-color: var(--c); }
+  .readout { margin-top: 22px; padding-top: 14px; border-top: 1px dashed var(--rule); font: 16px "Cormorant Garamond", Georgia, serif; }
+  .readout div { display: flex; justify-content: space-between; }
+  .readout span:last-child { font-weight: 600; }
+  .hint { margin-top: 16px; font-size: 12px; color: var(--ink3); }
+  .row { display: flex; gap: 8px; margin-top: 22px; }
+  .row button { flex: 1; height: 36px; border: 1.5px solid var(--ink); border-radius: 99px; background: none; cursor: pointer; font: inherit; }
+  @media (max-width: 700px) { body { grid-template-columns: 1fr; grid-template-rows: 54vh auto; } aside { border-left: 0; border-top: 1px solid var(--rule); } }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="stage"><canvas id="cv" role="img" aria-label="正弦型函数动画：左侧单位圆上的旋转点投影为右侧正弦曲线">您的浏览器不支持 Canvas。</canvas></div>
+<aside>
+  <h2>正弦型函数</h2>
+  <div class="f" id="formula">y = A·sin(ωx + φ)</div>
+  <label for="A">振幅 A <b id="vA"></b></label><input id="A" type="range" min="0.2" max="2" step="0.05" value="1" />
+  <label for="w">角频率 ω <b id="vw"></b></label><input id="w" type="range" min="0.25" max="4" step="0.05" value="1" />
+  <label for="p">初相 φ <b id="vp"></b></label><input id="p" type="range" min="-3.14" max="3.14" step="0.01" value="0" />
+  <label class="chk"><input id="ref" type="checkbox" checked /> 显示 y = sin x 作参照</label>
+  <label class="chk"><input id="spin" type="checkbox" checked /> 单位圆旋转动画</label>
+  <div class="row"><button id="reset" type="button">重置参数</button></div>
+  <div class="readout">
+    <div><span>周期 T = 2π/ω</span><span id="T"></span></div>
+    <div><span>频率 f = 1/T</span><span id="F"></span></div>
+    <div><span>相位平移</span><span id="S"></span></div>
+  </div>
+  <p class="hint">左侧圆上的点以角速度 ω 旋转，它的纵坐标随时间展开，就是右侧的正弦曲线。</p>
+</aside>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let W, H, phase = 0, visible = !document.hidden;
+  const P = {};
+  const piFrac = (v) => {
+    const k = v / Math.PI; if (Math.abs(k) < 1e-3) return '0';
+    const fr = [[1,'π'],[0.5,'π/2'],[0.25,'π/4'],[0.75,'3π/4'],[1/3,'π/3'],[2/3,'2π/3'],[1/6,'π/6'],[5/6,'5π/6']];
+    for (const [n, s] of fr) if (Math.abs(Math.abs(k) - n) < 0.015) return (k < 0 ? '−' : '') + s;
+    return v.toFixed(2);
+  };
+  function read() {
+    P.A = +$('A').value; P.w = +$('w').value; P.p = +$('p').value;
+    if (Math.abs(P.p) < 1e-9) P.p = 0; // 避免浮点误差显示成 “− 0”
+    $('vA').textContent = P.A.toFixed(2); $('vw').textContent = P.w.toFixed(2); $('vp').textContent = piFrac(P.p);
+    const T = 2 * Math.PI / P.w;
+    $('T').textContent = T.toFixed(3); $('F').textContent = (1 / T).toFixed(3);
+    const sh = -P.p / P.w;
+    $('S').textContent = Math.abs(sh) < 1e-3 ? '无' : `向${sh < 0 ? '左' : '右'} ${Math.abs(sh).toFixed(2)}`;
+    const ps = Math.abs(P.p) < 1e-3 ? '' : ` ${P.p < 0 ? '−' : '+'} ${piFrac(Math.abs(P.p))}`;
+    $('formula').textContent = `y = ${P.A.toFixed(2)}·sin(${P.w.toFixed(2)}x${ps})`;
+  }
+  function resize() {
+    const dpr = Math.min(devicePixelRatio || 1, 2), r = cv.getBoundingClientRect(); W = r.width; H = r.height;
+    cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    const unit = Math.min(H / 5.4, W / 14);
+    const cx = unit * 2.4, cy = H / 2, ox = cx + unit * 2.4; // circle centre & plot origin
+    const xs = (x) => ox + x * unit * 0.85, ys = (y) => cy - y * unit;
+    // grid
+    ctx.strokeStyle = 'rgba(45,91,138,.07)'; ctx.lineWidth = 1;
+    ctx.beginPath(); for (let x = 0; x < W; x += 24) { ctx.moveTo(x, 0); ctx.lineTo(x, H); } ctx.stroke();
+    ctx.beginPath(); for (let y = 0; y < H; y += 24) { ctx.moveTo(0, y); ctx.lineTo(W, y); } ctx.stroke();
+    // axes
+    ctx.strokeStyle = '#1e2638'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(ox - 6, cy); ctx.lineTo(W - 16, cy); ctx.moveTo(ox, cy + unit * 2.3); ctx.lineTo(ox, cy - unit * 2.3); ctx.stroke();
+    ctx.fillStyle = '#7d8191'; ctx.font = '15px "Cormorant Garamond", Georgia, serif';
+    for (let k = 1; xs(k * Math.PI / 2) < W - 30; k++) {
+      const x = xs(k * Math.PI / 2);
+      ctx.beginPath(); ctx.moveTo(x, cy - 4); ctx.lineTo(x, cy + 4); ctx.stroke();
+      const lbl = k % 2 ? `${k === 1 ? '' : k}π/2` : `${k / 2 === 1 ? '' : k / 2}π`;
+      ctx.fillText(lbl, x - 10, cy + 20);
+    }
+    [-2, -1, 1, 2].forEach((v) => { ctx.beginPath(); ctx.moveTo(ox - 4, ys(v)); ctx.lineTo(ox + 4, ys(v)); ctx.stroke(); ctx.fillText(v, ox - 22, ys(v) + 5); });
+    // reference
+    if ($('ref').checked) {
+      ctx.setLineDash([4, 5]); ctx.strokeStyle = 'rgba(30,38,56,.35)'; ctx.lineWidth = 1.2; ctx.beginPath();
+      for (let px = ox; px < W - 16; px += 2) { const x = (px - ox) / (unit * 0.85); px === ox ? ctx.moveTo(px, ys(Math.sin(x))) : ctx.lineTo(px, ys(Math.sin(x))); }
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+    // main curve
+    ctx.strokeStyle = '#b4472e'; ctx.lineWidth = 2.4; ctx.beginPath();
+    for (let px = ox; px < W - 16; px += 1.5) { const x = (px - ox) / (unit * 0.85); const y = P.A * Math.sin(P.w * x + P.p); px === ox ? ctx.moveTo(px, ys(y)) : ctx.lineTo(px, ys(y)); }
+    ctx.stroke();
+    // unit circle (radius A)
+    const R = P.A * unit;
+    ctx.strokeStyle = '#2d5b8a'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(30,38,56,.3)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(cx - unit * 2.2, cy); ctx.lineTo(cx + unit * 2.2, cy); ctx.moveTo(cx, cy - unit * 2.2); ctx.lineTo(cx, cy + unit * 2.2); ctx.stroke();
+    const ang = phase + P.p; // angle at x = phase/ω
+    const px = cx + R * Math.cos(ang), py = cy - R * Math.sin(ang);
+    const xPos = phase / P.w; const tx = xs(xPos), ty = ys(P.A * Math.sin(ang));
+    // radius & angle
+    ctx.strokeStyle = '#2d5b8a'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(px, py); ctx.stroke();
+    ctx.strokeStyle = '#b8913a'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(cx, cy, 18, 0, -(((ang % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)), true); ctx.stroke();
+    // projection lines
+    ctx.setLineDash([3, 4]); ctx.strokeStyle = 'rgba(184,145,58,.9)';
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(tx, ty); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, cy); ctx.stroke(); ctx.setLineDash([]);
+    // y-component
+    ctx.strokeStyle = '#b4472e'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(px, cy); ctx.lineTo(px, py); ctx.stroke();
+    // points
+    [[px, py, '#2d5b8a'], [tx, ty, '#b4472e']].forEach(([x, y, c]) => {
+      ctx.fillStyle = '#fbf8f1'; ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.fill();
+      ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fill();
+    });
+    ctx.fillStyle = '#1e2638'; ctx.font = 'italic 17px "Cormorant Garamond", Georgia, serif';
+    ctx.fillText('ωx + φ', cx + 22, cy - 8);
+  }
+  let last = performance.now();
+  function loop(now) {
+    if (!visible) { last = now; requestAnimationFrame(loop); return; }
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; // 首帧 rAF 时间戳可能早于脚本时刻，钳制非负
+    if ($('spin').checked) {
+      phase += dt * 0.9 * P.w;
+      const unit = Math.min(H / 5.4, W / 14), ox = unit * 4.8;
+      const maxX = (W - 30 - ox) / (unit * 0.85);
+      if (phase / P.w > maxX) phase = 0;
+    }
+    draw(); requestAnimationFrame(loop);
+  }
+  function reset() {
+    $('A').value = '1'; $('w').value = '1'; $('p').value = '0';
+    $('ref').checked = true; $('spin').checked = !motionQuery?.matches;
+    phase = 0; read();
+  }
+  ['A', 'w', 'p'].forEach((id) => $(id).addEventListener('input', read));
+  $('spin').checked = !motionQuery?.matches;
+  $('reset').onclick = reset;
+  document.addEventListener('visibilitychange', () => {
+    visible = !document.hidden;
+    last = performance.now();
+  });
+  addEventListener('resize', resize);
+  read(); resize(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

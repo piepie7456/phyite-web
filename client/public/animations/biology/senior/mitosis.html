@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>有丝分裂过程 · PhyitE</title>
+<style>
+  :root { --paper:#f4efe4; --card:#fbf8f1; --ink:#1e2638; --ink3:#7d8191; --c:#7a4f8c; --red:#b4472e; --blue:#2d5b8a; --gold:#b8913a; --green:#3e7e68; --rule:rgba(30,38,56,.15); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: grid; grid-template-columns: 1fr 300px; background: var(--paper); color: var(--ink);
+    font: 14px/1.6 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  canvas { width: 100%; height: 100%; display: block; touch-action: pan-y; }
+  .stage { position: relative; min-height: 0; }
+  aside { padding: 20px 22px; border-left: 1px solid var(--rule); background: var(--card); overflow: auto; }
+  h2 { margin: 0 0 4px; font: 700 20px "Noto Serif SC", serif; }
+  .f { font: italic 18px "Cormorant Garamond", Georgia, serif; color: var(--c); margin-bottom: 8px; }
+  label { display: block; margin: 12px 0 4px; color: #4a5164; }
+  label b { float: right; font: 600 16px "Cormorant Garamond", Georgia, serif; color: var(--ink); }
+  input[type=range] { width: 100%; accent-color: var(--c); }
+  .row { display: flex; gap: 8px; margin-top: 12px; }
+  button { flex: 1; height: 34px; border: 1.5px solid var(--ink); border-radius: 99px; background: none; cursor: pointer; font: inherit; color: var(--ink); }
+  button.p, button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+  .readout { margin-top: 14px; padding-top: 8px; border-top: 1px dashed var(--rule); font: 16px "Cormorant Garamond", Georgia, serif; }
+  .readout div { display: flex; justify-content: space-between; gap: 10px; padding: 1px 0; }
+  .readout span:last-child { font-weight: 600; text-align: right; }
+  .desc { margin: 10px 0 0; padding: 8px 10px; border-left: 3px solid var(--c); background: rgba(122,79,140,.07); font-size: 13px; }
+  .hint { margin-top: 12px; font-size: 12px; color: var(--ink3); }
+  .hint b { color: var(--ink); font-weight: 600; }
+  @media (max-width: 700px) { body { grid-template-columns: 1fr; grid-template-rows: 56vh auto; } aside { border-left: 0; border-top: 1px solid var(--rule); } }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="stage"><canvas id="cv" role="img" aria-label="动物细胞有丝分裂动画：依次为间期、前期、中期、后期、末期和胞质分裂，下方折线显示核 DNA 数与染色体数随时间的变化，可拖动折线图定位时刻">您的浏览器不支持 Canvas。有丝分裂分为间期、前期、中期、后期、末期与胞质分裂，右侧文字给出各时期的染色体数、核 DNA 数与染色单体数。</canvas></div>
+<aside>
+  <h2>有丝分裂</h2>
+  <div class="f" id="fx">2n = 4 → 2n = 4 + 2n = 4</div>
+  <div class="row" style="margin-top:6px" role="group" aria-label="体细胞染色体数">
+    <button id="m4" type="button" aria-pressed="true">2n = 4</button>
+    <button id="m6" type="button" aria-pressed="false">2n = 6</button>
+  </div>
+  <label for="tl">时间轴 <b id="rph">间期</b></label><input id="tl" type="range" min="0" max="1000" step="1" value="0" />
+  <div class="row"><button id="prev" type="button">上一期</button><button id="play" class="p" type="button" aria-pressed="true">暂停</button><button id="next" type="button">下一期</button></div>
+  <label for="sp">播放速度 <b><span id="vsp">1.0</span>×</b></label><input id="sp" type="range" min="0.3" max="3" step="0.1" value="1" />
+  <div class="row"><button id="reset" type="button">重置</button></div>
+  <div class="readout">
+    <div><span>统计对象</span><span id="rs">整个细胞</span></div>
+    <div><span>染色体数</span><span id="rc"></span></div>
+    <div><span>核 DNA 数</span><span id="rd"></span></div>
+    <div><span>染色单体数</span><span id="rh"></span></div>
+  </div>
+  <p class="desc" id="desc"></p>
+  <p class="hint"><b>示意模型：</b>染色体形态、长度比例与运动轨迹均已简化；红、蓝分别示意来自母方、父方的同源染色体（有丝分裂中同源染色体不联会、不分离）。画的是动物细胞：中心体发出星射线组成纺锤体，胞质以缢裂方式分开。折线中“核 DNA 数 / 染色体数”按整个细胞（胞质分裂后按单个子细胞）统计，不含线粒体 DNA。拖动折线图或时间轴可定位到任一时刻。</p>
+</aside>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const SERIF = '"Cormorant Garamond", Georgia, serif';
+  const SANS = '"Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif';
+  const RED = '#b4472e', BLUE = '#2d5b8a', PUR = '122,79,140';
+  // [全称, 简称, 时长权重]
+  const PH = [['间期', '间期', 1.6], ['前期', '前期', 1.0], ['中期', '中期', 0.7], ['后期', '后期', 0.9], ['末期', '末期', 1.0], ['胞质分裂', '胞质', 0.8]];
+  const DESC = [
+    '间期：G₁ 期细胞生长；S 期 DNA 复制，每条染色体形成两条姐妹染色单体（染色体数不变，核 DNA 加倍）；G₂ 期合成分裂所需蛋白质，中心体复制。此时染色质呈细丝状，光镜下看不到染色体。',
+    '前期：染色质丝螺旋缩短变粗，形成染色体（每条含两条姐妹染色单体）；核仁解体、核膜消失；两组中心体移向两极，发出星射线，形成纺锤体。',
+    '中期：每条染色体的着丝粒都被纺锤丝牵引，排列在细胞中央的赤道板上。染色体形态最稳定、数目最清晰，是观察和计数染色体的最佳时期。',
+    '后期：着丝粒分裂，姐妹染色单体分开成为两条子染色体，在纺锤丝牵引下分别向两极移动。染色体数目暂时加倍（2n→4n），核 DNA 数不变，染色单体消失。',
+    '末期：染色体到达两极并解螺旋变回染色质丝；核膜、核仁重新出现，形成两个新细胞核；纺锤体消失。',
+    '胞质分裂：动物细胞的细胞膜从中部向内凹陷、缢裂，一个细胞分成两个子细胞。每个子细胞的染色体数、核 DNA 数都与母细胞体细胞相同。'
+  ];
+  const TOT = PH.reduce((s, x) => s + x[2], 0), START = [];
+  { let a = 0; PH.forEach((x) => { START.push(a / TOT); a += x[2]; }); START.push(1); }
+  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+  const sm = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const reduce = () => !!mq?.matches;
+  function loc(u) { let i = 0; while (i < 5 && u >= START[i + 1]) i++; return { i, p: clamp((u - START[i]) / (START[i + 1] - START[i])) }; }
+  const STOPS = [[0, .9], [1, .92], [2, .5], [3, .75], [4, .65], [5, .9]].map(([i, p]) => START[i] + p * (START[i + 1] - START[i]));
+
+  let W = 0, H = 0, dpr = 1, N = 4, u = 0, goal = null, speed = 1, running = !mq?.matches, visible = !document.hidden, chr = [], cache = '';
+  function build() {
+    chr = []; const fac = [1, .78, .6];
+    for (let j = 0; j < N; j++) {
+      const r = .30 * Math.sqrt((j + .5) / N), ph = j * 2.399;
+      chr.push({ col: j % 2 ? BLUE : RED, len: fac[j >> 1], sx: r * Math.cos(ph), sy: r * Math.sin(ph), th0: (j * 1.9 + .7) % Math.PI, py: (j - (N - 1) / 2) * (N === 4 ? .30 : .22), px: j % 2 ? .1 : -.1 });
+    }
+  }
+  // 由时刻 u 计算所有随时间变化的量
+  function S(u) {
+    const { i, p } = loc(u), s = { i, p };
+    const el = i === 3 ? sm(p) * .7 : i === 4 ? .7 + .3 * sm(p) : i === 5 ? 1 : 0;
+    s.a = 1 + .45 * el; s.b = 1 - .12 * el;
+    s.cond = i === 0 ? 0 : i === 1 ? sm(p) : i < 4 ? 1 : i === 4 ? 1 - sm((p - .2) / .8) : 0;
+    s.rep = i === 0 ? sm((p - .35) / .4) : 1;
+    s.mv = i === 0 ? 0 : i === 1 ? sm((p - .45) / .55) : 1;
+    s.e = i < 3 ? 0 : i === 3 ? sm(p) : 1;
+    s.sa = i < 3 ? Math.PI / 2 : i === 3 ? lerp(Math.PI / 2, .5, sm(p * 1.5)) : .5 + .6 * (1 - s.cond);
+    s.f = i === 4 ? .25 * sm(p) : i === 5 ? .25 + .75 * sm(p / .75) : 0;
+    s.shift = i === 5 ? 7 * sm((p - .75) / .25) : 0;
+    s.envM = i === 0 ? 1 : i === 1 ? 1 - sm((p - .4) / .45) : 0;
+    s.envD = i === 4 ? sm((p - .1) / .7) : i === 5 ? 1 : 0;
+    s.nuc = i === 0 ? 1 : i === 1 ? 1 - sm(p / .4) : i < 4 ? 0 : i === 4 ? sm((p - .5) / .5) : 1;
+    s.spG = i === 1 ? sm((p - .3) / .7) : i >= 2 ? 1 : 0;
+    s.spA = i === 4 ? 1 - sm(p / .8) : i === 5 ? 0 : s.spG > 0 ? 1 : 0;
+    s.dup = i === 0 ? sm((p - .5) / .4) : 1;
+    s.cm = i === 1 ? sm(p / .8) : i > 1 ? 1 : 0;
+    return s;
+  }
+  function geo(c, s, R) {
+    const lw = lerp(1.4, clamp(R * .045, 4, 6.5), s.cond), g = s.rep > 0 ? (lw * .55 + .6) : 0;
+    const L0 = (N === 4 ? .34 : .30) * R, arm = c.len * L0 * (1 + .2 * (1 - s.cond)) / 2;
+    const th = lerp(c.th0, Math.PI / 2, s.mv), x = lerp(c.sx, c.px, s.mv) * R, y = lerp(c.sy, c.py, s.mv) * R * (1 - .22 * s.e);
+    const nx = -Math.sin(th), ny = Math.cos(th), xT = .55 * s.a * R;
+    const A = { x: lerp(x + nx * g, -xT, s.e) - s.shift, y: y + ny * g * (1 - s.e), al: th - Math.PI / 2 };
+    const B = { x: lerp(x - nx * g, xT, s.e) + s.shift, y: y - ny * g * (1 - s.e), al: th - Math.PI / 2 + (s.e > 0 ? Math.PI : 0) };
+    if (!s.rep) { A.x = x; A.y = y; }
+    return { A, B, lw, arm, amp: (1 - s.cond) * arm * .45, col: c.col };
+  }
+  function chromatid(q, G, s, ph, alpha) {
+    ctx.globalAlpha = alpha; ctx.strokeStyle = G.col; ctx.lineWidth = G.lw; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const pts = [];
+    [-1, 1].forEach((sg) => {
+      const ang = q.al + sg * s.sa, dx = Math.cos(ang), dy = Math.sin(ang), arm = [];
+      for (let k = 0; k <= 16; k++) { const t = k / 16, w = G.amp * Math.sin(t * 7 + ph + sg) * t; arm.push([q.x + dx * G.arm * t - dy * w, q.y + dy * G.arm * t + dx * w]); }
+      if (sg < 0) arm.reverse(); pts.push(...arm);
+    });
+    ctx.beginPath(); pts.forEach((p, k) => (k ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.stroke();
+    if (s.cond > .4) { ctx.fillStyle = 'rgba(30,38,56,.85)'; ctx.beginPath(); ctx.arc(q.x, q.y, G.lw * .5, 0, 7); ctx.fill(); }
+    ctx.globalAlpha = 1;
+  }
+  const text = (t, x, y, font, color, align = 'center') => { ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align; ctx.fillText(t, x, y); };
+  function nucleus(x, r, al, S1) {
+    if (al < .01) return;
+    ctx.fillStyle = `rgba(${PUR},${.07 * al})`; ctx.strokeStyle = `rgba(${PUR},${al})`; ctx.lineWidth = 1.8;
+    ctx.setLineDash(al < .98 ? [6, 5] : []); ctx.beginPath(); ctx.arc(x, 0, r, 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+    if (S1 > .01) { ctx.fillStyle = `rgba(${PUR},${.5 * S1})`; ctx.beginPath(); ctx.arc(x + r * .26, -r * .45, r * .13, 0, 7); ctx.fill(); }
+  }
+  function centro(x, y, s, R) {
+    if (s.i >= 1 && s.spA > .01) {
+      ctx.strokeStyle = `rgba(184,145,58,${.4 * s.spA})`; ctx.lineWidth = 1;
+      for (let k = 0; k < 12; k++) { const t = k * Math.PI / 6, r2 = 9 + (k % 2 ? 6 : 13) * s.spG; ctx.beginPath(); ctx.moveTo(x + Math.cos(t) * 6, y + Math.sin(t) * 6); ctx.lineTo(x + Math.cos(t) * r2, y + Math.sin(t) * r2); ctx.stroke(); }
+    }
+    ctx.strokeStyle = '#b8913a'; ctx.lineWidth = 2.6; ctx.lineCap = 'butt';
+    ctx.beginPath(); ctx.moveTo(x - 6, y + 2); ctx.lineTo(x + 2, y + 2); ctx.moveTo(x - 2, y - 6); ctx.lineTo(x - 2, y + 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + 3, y - 3); ctx.lineTo(x + 3, y + 6); ctx.stroke();
+  }
+  function drawCell(cx, cy, R, s) {
+    const a = s.a * R, b = s.b * R, { i, p } = s, half = i === 5 && p >= .75;
+    ctx.save(); ctx.translate(cx, cy);
+    const pts = [];
+    for (let k = 0; k < 96; k++) { const t = k / 96 * 6.2832, x = a * Math.cos(t); pts.push([x, b * Math.sin(t) * (1 - s.f * Math.exp(-((x / (.26 * a)) ** 2)))]); }
+    ctx.fillStyle = 'rgba(122,79,140,.05)'; ctx.strokeStyle = `rgb(${PUR})`; ctx.lineWidth = 2.4; ctx.lineJoin = 'round';
+    if (half) {
+      [-1, 1].forEach((sg) => {
+        const h = sg > 0 ? pts.filter((q) => q[0] >= 0) : pts.filter((q) => q[0] < 0);
+        ctx.beginPath(); h.forEach((q, k) => (k ? ctx.lineTo(q[0] + sg * s.shift, q[1]) : ctx.moveTo(q[0] + sg * s.shift, q[1]))); ctx.closePath(); ctx.fill(); ctx.stroke();
+      });
+    } else { ctx.beginPath(); pts.forEach((q, k) => (k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    // 细胞核
+    nucleus(0, .58 * R, s.envM, s.nuc * (i <= 1 ? 1 : 0));
+    nucleus(-.55 * a - s.shift, .52 * R, s.envD, s.nuc); nucleus(.55 * a + s.shift, .52 * R, s.envD, s.nuc);
+    // 染色体与纺锤体
+    const G = chr.map((c) => geo(c, s, R)), pole = .88 * a + s.shift;
+    if (s.spA > .01) {
+      ctx.strokeStyle = `rgba(30,38,56,${.32 * s.spA})`; ctx.lineWidth = 1;
+      [-1, 1].forEach((sg) => { ctx.beginPath(); ctx.moveTo(-pole, 0); ctx.quadraticCurveTo(0, sg * .5 * b * s.spG, pole, 0); ctx.stroke(); });
+      G.forEach((g) => [[-pole, g.A], [pole, g.B]].forEach(([px, q]) => {
+        if (s.rep === 0 || (i === 0)) return;
+        ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px + (q.x - px) * s.spG, q.y * s.spG); ctx.stroke();
+      }));
+    }
+    G.forEach((g, j) => {
+      chromatid(g.A, g, s, j * 1.7, 1);
+      if (s.rep > 0) chromatid(g.B, g, s, j * 1.7 + .8 * (1 - s.cond), s.e > 0 ? 1 : Math.min(1, s.rep * 3));
+    });
+    // 中心体：间期一对在核外，前期移向两极
+    const home = [[-.1 * R, -.74 * R], [.1 * R, -.74 * R]];
+    ctx.lineCap = 'butt';
+    centro(lerp(home[0][0], -pole, s.cm), lerp(home[0][1], 0, s.cm), s, R);
+    if (s.dup > .02) { ctx.globalAlpha = s.dup; centro(lerp(home[1][0], pole, s.cm), lerp(home[1][1], 0, s.cm), s, R); ctx.globalAlpha = 1; }
+    ctx.restore();
+  }
+  // ---------- 计数与曲线 ----------
+  function counts(i, p) {
+    const rep = i === 0 ? sm((p - .35) / .4) : 1, n2 = 2 * N;
+    let c = N, d = n2, h = n2, sc = '整个细胞';
+    if (i === 0) { d = rep <= 0 ? N : rep >= 1 ? n2 : `${N} → ${n2}`; h = rep <= 0 ? 0 : rep >= 1 ? n2 : '形成中'; }
+    else if (i === 3 && p >= .1) { c = n2; h = 0; }
+    else if (i === 4 || (i === 5 && p < .75)) { c = n2; h = 0; }
+    else if (i === 5) { c = N; d = N; h = 0; sc = '单个子细胞'; }
+    return { c, d, h, sc };
+  }
+  const val = (v, a, b) => (v === N ? v + a : v === 2 * N ? v + b : String(v));
+  const dnaU = (u) => { const { i, p } = loc(u); return i === 0 ? 1 + sm((p - .35) / .4) : i < 5 ? 2 : p < .65 ? 2 : p < .75 ? 2 - sm((p - .65) / .1) : 1; };
+  const chrU = (u) => { const { i, p } = loc(u); return i < 3 ? 1 : i === 3 ? 1 + sm((p - .04) / .1) : i === 4 ? 2 : p < .65 ? 2 : 2 - sm((p - .65) / .1); };
+  function plot() { const ch = Math.max(112, Math.min(H * .3, 190)); return { ch, top: H - ch, l: 46, r: W - 14, t: H - ch + 28, b: H - 24 }; }
+  function drawChart() {
+    const P = plot(), X = (v) => P.l + v * (P.r - P.l), Y = (v) => P.b - (v - .5) / 1.7 * (P.b - P.t);
+    ctx.fillStyle = 'rgba(251,248,241,.8)'; ctx.fillRect(0, P.top, W, P.ch);
+    ctx.strokeStyle = 'rgba(30,38,56,.15)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, P.top + .5); ctx.lineTo(W, P.top + .5); ctx.stroke();
+    PH.forEach((q, i) => {
+      const x0 = X(START[i]), x1 = X(START[i + 1]);
+      if (i % 2) { ctx.fillStyle = `rgba(${PUR},.06)`; ctx.fillRect(x0, P.t - 6, x1 - x0, P.b - P.t + 6); }
+      text(x1 - x0 < 54 ? q[1] : q[0], (x0 + x1) / 2, P.b + 16, `12px ${SANS}`, '#4a5164');
+    });
+    [1, 2].forEach((v) => {
+      ctx.strokeStyle = 'rgba(30,38,56,.15)'; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(P.l, Y(v)); ctx.lineTo(P.r, Y(v)); ctx.stroke(); ctx.setLineDash([]);
+      text(String(v * N), P.l - 6, Y(v) + 4, `600 14px ${SERIF}`, '#4a5164', 'right');
+    });
+    ctx.strokeStyle = '#1e2638'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(P.l, P.t - 6); ctx.lineTo(P.l, P.b); ctx.lineTo(P.r, P.b); ctx.stroke();
+    [[dnaU, BLUE, -2, [], '核 DNA 数'], [chrU, RED, 2, [6, 4], '染色体数']].forEach(([fn, col, off, dash]) => {
+      ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash(dash); ctx.beginPath();
+      for (let k = 0; k <= 240; k++) { const v = k / 240 * .9999; k ? ctx.lineTo(X(v), Y(fn(v)) + off) : ctx.moveTo(X(v), Y(fn(v)) + off); }
+      ctx.stroke(); ctx.setLineDash([]);
+    });
+    ctx.lineWidth = 2; ctx.strokeStyle = BLUE; ctx.beginPath(); ctx.moveTo(P.l + 4, P.top + 16); ctx.lineTo(P.l + 28, P.top + 16); ctx.stroke();
+    text('核 DNA 数', P.l + 34, P.top + 20, `12px ${SANS}`, '#1e2638', 'left');
+    ctx.strokeStyle = RED; ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.moveTo(P.l + 110, P.top + 16); ctx.lineTo(P.l + 134, P.top + 16); ctx.stroke(); ctx.setLineDash([]);
+    text('染色体数（拖动定位）', P.l + 140, P.top + 20, `12px ${SANS}`, '#1e2638', 'left');
+    const x = X(u); ctx.strokeStyle = '#b8913a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, P.t - 6); ctx.lineTo(x, P.b); ctx.stroke();
+    ctx.fillStyle = '#b8913a'; ctx.beginPath(); ctx.arc(x, P.t - 6, 5, 0, 7); ctx.fill();
+  }
+  const SUB = (i, p) => [p < .35 ? 'G₁ 期：细胞生长' : p < .75 ? 'S 期：DNA 复制，出现姐妹染色单体' : 'G₂ 期：为分裂做准备',
+    p < .45 ? '染色质螺旋化，中心体移向两极' : '核膜、核仁消失，纺锤丝连接着丝粒', '着丝粒排列在赤道板上', '着丝粒分裂，子染色体移向两极',
+    p < .5 ? '染色体到达两极并解螺旋' : '核膜、核仁重建，纺锤体消失', '细胞膜缢裂，形成两个子细胞'][i];
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = `rgba(${PUR},.07)`; ctx.lineWidth = 1;
+    ctx.beginPath(); for (let x = 0; x < W; x += 24) { ctx.moveTo(x, 0); ctx.lineTo(x, H); } ctx.stroke();
+    ctx.beginPath(); for (let y = 0; y < H; y += 24) { ctx.moveTo(0, y); ctx.lineTo(W, y); } ctx.stroke();
+    const P = plot(), s = S(u), R = clamp(Math.min((W - 24) / 2.94, (P.top - 18 - 54) / 2.05), 28, 170);
+    drawCell(W / 2, (54 + P.top - 18) / 2, R, s);
+    text(PH[s.i][0], W / 2, 24, `700 18px ${SANS}`, '#1e2638');
+    text(SUB(s.i, s.p), W / 2, 44, `12px ${SANS}`, '#7d8191');
+    text('红 / 蓝：母方 / 父方同源染色体（示意）', 12, P.top - 6, `11px ${SANS}`, '#7d8191', 'left');
+    drawChart();
+    const k = counts(s.i, s.p), key = [s.i, k.c, k.d, k.h, k.sc, N].join();
+    if (key !== cache) {
+      cache = key; $('rph').textContent = PH[s.i][0]; $('desc').textContent = DESC[s.i]; $('rs').textContent = k.sc;
+      $('rc').textContent = val(k.c, '（2n）', '（4n）'); $('rd').textContent = typeof k.d === 'number' ? val(k.d, '（2c）', '（4c）') : k.d + '（复制中）';
+      $('rh').textContent = String(k.h);
+    }
+  }
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = cv.getBoundingClientRect(); W = r.width; H = r.height;
+    cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  // ---------- 控制 ----------
+  const syncPlay = () => { $('play').textContent = running ? '暂停' : '继续'; $('play').setAttribute('aria-pressed', String(running)); };
+  function setN(n) {
+    N = n; $('m4').setAttribute('aria-pressed', String(n === 4)); $('m6').setAttribute('aria-pressed', String(n === 6));
+    $('fx').textContent = `2n = ${n} → 两个子细胞，各 2n = ${n}`; build(); cache = '';
+  }
+  function step(dir) {
+    running = false; syncPlay(); goal = null;
+    const g = dir > 0 ? STOPS.find((q) => q > u + .003) : [...STOPS].reverse().find((q) => q < u - .003);
+    if (g === undefined) { u = dir > 0 ? STOPS[0] : STOPS[5]; return; }
+    if (reduce()) u = g; else goal = g;
+  }
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    if (visible) {
+      if (goal !== null) { const d = goal - u; if (Math.abs(d) < .0015) { u = goal; goal = null; } else u += d * Math.min(1, dt * 6); }
+      else if (running) { u += dt * speed / 30; if (u >= 1) u -= 1; }
+      $('tl').value = Math.round(u * 1000); draw();
+    }
+    requestAnimationFrame(loop);
+  }
+  let drag = false;
+  const scrubTo = (e) => { const P = plot(), r = cv.getBoundingClientRect(); u = clamp((e.clientX - r.left - P.l) / (P.r - P.l), 0, .9999); goal = null; };
+  cv.addEventListener('pointerdown', (e) => {
+    if (e.clientY - cv.getBoundingClientRect().top < plot().top) return;
+    drag = true; cv.setPointerCapture(e.pointerId); running = false; syncPlay(); scrubTo(e);
+  });
+  cv.addEventListener('pointermove', (e) => { if (drag) scrubTo(e); });
+  ['pointerup', 'pointercancel'].forEach((ev) => cv.addEventListener(ev, () => { drag = false; }));
+  $('tl').addEventListener('input', () => { u = clamp($('tl').value / 1000, 0, .9999); goal = null; running = false; syncPlay(); });
+  $('sp').addEventListener('input', () => { speed = +$('sp').value; $('vsp').textContent = speed.toFixed(1); });
+  $('m4').onclick = () => setN(4); $('m6').onclick = () => setN(6);
+  $('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
+  $('play').onclick = () => { running = !running; goal = null; syncPlay(); };
+  $('reset').onclick = () => { u = 0; goal = null; speed = 1; $('sp').value = 1; $('vsp').textContent = '1.0'; running = !reduce(); syncPlay(); setN(4); };
+  document.addEventListener('visibilitychange', () => { visible = !document.hidden; last = performance.now(); });
+  mq?.addEventListener?.('change', (e) => { if (e.matches) { running = false; syncPlay(); } });
+  window.addEventListener('resize', resize);
+  setN(4); resize(); syncPlay(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

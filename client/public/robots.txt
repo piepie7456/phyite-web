@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+# 允许抓取 JS/CSS/字体，保证搜索引擎能渲染 SPA 页面
+Sitemap: https://phyite.cn/sitemap.xml

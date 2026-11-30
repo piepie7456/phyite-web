@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>酶促反应与米氏方程 · PhyitE</title>
+<style>
+  :root { --paper:#f4efe4; --card:#fbf8f1; --ink:#1e2638; --ink3:#7d8191; --c:#7a4f8c; --red:#b4472e; --blue:#2d5b8a; --gold:#b8913a; --green:#3e7e68; --rule:rgba(30,38,56,.15); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: grid; grid-template-columns: 1fr 300px; background: var(--paper); color: var(--ink);
+    font: 14px/1.6 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+  .stage { position: relative; min-height: 0; }
+  aside { padding: 18px 22px; border-left: 1px solid var(--rule); background: var(--card); overflow: auto; }
+  h2 { margin: 0 0 2px; font: 700 20px "Noto Serif SC", serif; }
+  .f { font: italic 20px "Cormorant Garamond", Georgia, serif; color: var(--c); margin-bottom: 8px; }
+  .grp { margin-top: 12px; font-size: 12px; color: var(--ink3); }
+  label { display: block; margin: 10px 0 2px; color: #4a5164; }
+  label b { float: right; font: 600 16px "Cormorant Garamond", Georgia, serif; color: var(--ink); }
+  input[type=range] { width: 100%; accent-color: var(--c); }
+  input[type=range]:disabled { opacity: .35; }
+  .row { display: flex; gap: 6px; margin-top: 6px; }
+  button { flex: 1; height: 32px; border: 1.5px solid var(--ink); border-radius: 99px; background: none; cursor: pointer; font: inherit; font-size: 13px; color: var(--ink); padding: 0 4px; }
+  button[aria-pressed=true], button.p { background: var(--ink); color: var(--paper); }
+  .readout { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--rule); font: 16px "Cormorant Garamond", Georgia, serif; }
+  .readout div { display: flex; justify-content: space-between; }
+  .readout span:last-child { font-weight: 600; }
+  .hint { margin-top: 12px; font-size: 12px; color: var(--ink3); }
+  .hint p { margin: 0 0 4px; }
+  @media (max-width: 700px) { body { grid-template-columns: 1fr; grid-template-rows: 56vh auto; } aside { border-left: 0; border-top: 1px solid var(--rule); } }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="stage"><canvas id="cv" role="img" aria-label="酶促反应动画：上方反应容器中底物与酶结合生成产物，下方为 v–[S] 米氏曲线或双倒数图，可在曲线区拖动设定底物浓度">您的浏览器不支持 Canvas。图中展示酶促反应速率随底物浓度的变化（米氏方程）。</canvas></div>
+<aside>
+  <h2>酶促反应与米氏方程</h2>
+  <div class="f">v = V<sub>max</sub>[S] / (K<sub>m</sub> + [S])</div>
+  <div class="grp" id="gm">抑制剂类型</div>
+  <div class="row" role="group" aria-labelledby="gm">
+    <button id="m0" type="button" aria-pressed="true">无</button>
+    <button id="m1" type="button" aria-pressed="false">竞争性</button>
+    <button id="m2" type="button" aria-pressed="false">非竞争性</button>
+  </div>
+  <label for="S">底物浓度 [S] <b><span id="vS"></span> mM</b></label><input id="S" type="range" min="0" max="10" step="0.1" value="2" />
+  <label for="E">酶浓度 [E] <b><span id="vE"></span> μM</b></label><input id="E" type="range" min="1" max="10" step="1" value="5" />
+  <label for="Km">米氏常数 K<sub>m</sub> <b><span id="vK"></span> mM</b></label><input id="Km" type="range" min="0.5" max="5" step="0.1" value="2" />
+  <label for="I">抑制剂浓度 [I] <b><span id="vI"></span> mM</b></label><input id="I" type="range" min="0" max="10" step="0.1" value="2" />
+  <label for="Ki">抑制常数 K<sub>i</sub> <b><span id="vKi"></span> mM</b></label><input id="Ki" type="range" min="0.5" max="5" step="0.1" value="1" />
+  <div class="row"><button id="play" class="p" type="button" aria-pressed="true">暂停</button><button id="reset" type="button">重置</button></div>
+  <div class="grp" id="gv">曲线视图</div>
+  <div class="row" role="group" aria-labelledby="gv">
+    <button id="w0" type="button" aria-pressed="true">v–[S]</button>
+    <button id="w1" type="button" aria-pressed="false">双倒数图</button>
+  </div>
+  <div class="readout">
+    <div><span>表观 V<sub>max</sub></span><span id="rV"></span></div>
+    <div><span>表观 K<sub>m</sub></span><span id="rK"></span></div>
+    <div><span>V<sub>max</sub>/2</span><span id="rH"></span></div>
+    <div><span>理论速率 v</span><span id="rv"></span></div>
+    <div><span>模拟统计 v（8 s）</span><span id="rm">—</span></div>
+    <div><span>饱和度 [ES]/[E]<sub>T</sub></span><span id="rs"></span></div>
+  </div>
+  <div class="hint">
+    <p>模型：稳态假设（Briggs–Haldane），[S] ≫ [E]，反应初期底物视为恒定；k<sub>cat</sub> 取 1 s⁻¹，故 V<sub>max</sub> = k<sub>cat</sub>[E]，容器中 1 μM ≙ 1 个酶分子（示意）。</p>
+    <p>竞争性：K<sub>m,app</sub> = K<sub>m</sub>(1+[I]/K<sub>i</sub>)，V<sub>max</sub> 不变。非竞争性（纯）：V<sub>max,app</sub> = V<sub>max</sub>/(1+[I]/K<sub>i</sub>)，K<sub>m</sub> 不变。</p>
+    <p>局限：粒子为随机（Gillespie 式概率）事件，数值有涨落；抑制剂结合按快速平衡处理；忽略逆反应、变构与协同效应。可在曲线区拖动设定 [S]。</p>
+  </div>
+</aside>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const SERIF = '"Cormorant Garamond", Georgia, serif';
+  const KCAT = 1, KOFF = 1, RI = 12; // s⁻¹；RI 为抑制剂快速结合/解离速率
+  let W = 0, H = 0, dpr = 1, running = !motionQuery?.matches, visible = !document.hidden;
+  let mode = 0, view = 0, dragging = false, simT = 0, satEMA = 0;
+  const P = { S: 2, E: 5, Km: 2, I: 2, Ki: 1 };
+  let enz = [], subs = [], prods = [], inhs = [], prodTimes = [];
+
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const factor = () => (mode === 0 ? 1 : 1 + P.I / P.Ki);
+  const app = () => ({
+    V: P.E * KCAT / (mode === 2 ? factor() : 1),
+    K: P.Km * (mode === 1 ? factor() : 1),
+  });
+  const vOf = (S, V, K) => V * S / (K + S);
+
+  function vessel() { return { x: 14, y: 14, w: W - 28, h: Math.max(150, H * 0.4) - 14 }; }
+  function slot(i) {
+    const v = vessel(), col = Math.floor(i / 2), row = i % 2;
+    return { x: v.x + (col + 0.5) * v.w / 5, y: v.y + v.h * (0.38 + row * 0.34) };
+  }
+  function readParams() {
+    P.S = +$('S').value; P.E = +$('E').value; P.Km = +$('Km').value; P.I = +$('I').value; P.Ki = +$('Ki').value;
+    $('vS').textContent = P.S.toFixed(1); $('vE').textContent = P.E; $('vK').textContent = P.Km.toFixed(1);
+    $('vI').textContent = P.I.toFixed(1); $('vKi').textContent = P.Ki.toFixed(1);
+    $('I').disabled = $('Ki').disabled = mode === 0;
+    const a = app();
+    $('rV').textContent = a.V.toFixed(2) + ' μM/s'; $('rK').textContent = a.K.toFixed(2) + ' mM';
+    $('rH').textContent = (a.V / 2).toFixed(2) + ' μM/s';
+    $('rv').textContent = vOf(P.S, a.V, a.K).toFixed(2) + ' μM/s';
+    syncPools();
+  }
+  function spawn(kind) {
+    const v = vessel();
+    return { x: rnd(v.x + 10, v.x + v.w - 10), y: rnd(v.y + 10, v.y + v.h - 10), vx: rnd(-40, 40), vy: rnd(-40, 40), st: 0, e: null, kind };
+  }
+  function syncPools() {
+    const targetS = P.S > 0 ? Math.max(1, Math.round(P.S * 4)) : 0;
+    const targetI = mode > 0 && P.I > 0 ? Math.max(1, Math.round(P.I * 3)) : 0;
+    const free = () => subs.filter((p) => p.st === 0);
+    let f = free();
+    while (f.length < targetS) { const p = spawn('S'); subs.push(p); f.push(p); }
+    while (f.length > targetS) { const p = f.pop(); subs.splice(subs.indexOf(p), 1); }
+    while (inhs.length < targetI) inhs.push(spawn('I'));
+    while (inhs.length > targetI) inhs.pop();
+    enz.forEach((e, i) => {
+      if (i >= P.E && e.state === 1 && e.sub) { e.sub.st = 0; e.sub.e = null; e.sub = null; e.state = 0; }
+    });
+  }
+  function reset() {
+    enz = []; subs = []; prods = []; inhs = []; prodTimes = []; simT = 0; satEMA = 0;
+    for (let i = 0; i < 10; i++) enz.push({ i, state: 0, flag: false, sub: null, ph: rnd(0, 6.28) });
+    $('rm').textContent = '—'; readParams();
+  }
+  function move(p, dt, damp) {
+    const v = vessel();
+    p.vx += rnd(-1, 1) * 500 * dt; p.vy += rnd(-1, 1) * 500 * dt;
+    const sp = Math.hypot(p.vx, p.vy), mx = 70;
+    if (sp > mx) { p.vx *= mx / sp; p.vy *= mx / sp; }
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    if (p.x < v.x + 6) { p.x = v.x + 6; p.vx = Math.abs(p.vx); }
+    if (p.x > v.x + v.w - 6) { p.x = v.x + v.w - 6; p.vx = -Math.abs(p.vx); }
+    if (p.y < v.y + 6) { p.y = v.y + 6; p.vy = Math.abs(p.vy); }
+    if (p.y > v.y + v.h - 6) { p.y = v.y + v.h - 6; p.vy = -Math.abs(p.vy); }
+  }
+  const site = (e) => { const s = slot(e.i); return { x: s.x, y: s.y - 22 + Math.sin(simT * 2 + e.ph) * 1.5 }; };
+
+  function step(dt) {
+    simT += dt;
+    const kon = (KOFF + KCAT) / P.Km, fac = factor();
+    let bound = 0;
+    for (let i = 0; i < Math.min(P.E, enz.length); i++) {
+      const e = enz[i];
+      // 抑制剂：竞争性只结合游离酶；非竞争性可结合 E 或 ES，快速平衡
+      if (mode === 0) e.flag = false;
+      else if (mode === 1 && e.state === 1) e.flag = false;
+      else if (e.flag) { if (Math.random() < 1 - Math.exp(-RI * dt)) e.flag = false; }
+      else if (Math.random() < 1 - Math.exp(-RI * (P.I / P.Ki) * dt)) e.flag = true;
+      if (e.state === 0) {
+        if (!(mode === 1 && e.flag) && P.S > 0 && Math.random() < 1 - Math.exp(-kon * P.S * dt)) {
+          const s = site(e); let best = null, bd = 1e9;
+          subs.forEach((p) => { if (p.st === 0) { const d = Math.hypot(p.x - s.x, p.y - s.y); if (d < bd) { bd = d; best = p; } } });
+          if (best) { best.st = 1; best.e = e; e.sub = best; e.state = 1; }
+        }
+      } else if (Math.random() < 1 - Math.exp(-(KOFF + KCAT) * dt)) {
+        const p = e.sub, s = site(e);
+        const catalyze = Math.random() < KCAT / (KOFF + KCAT);
+        if (catalyze && !(mode === 2 && e.flag)) {
+          subs.splice(subs.indexOf(p), 1);
+          prods.push({ x: s.x, y: s.y - 6, vx: rnd(-30, 30), vy: rnd(-90, -50), life: 1.4 });
+          prodTimes.push(simT);
+        } else { p.st = 0; p.e = null; p.vx = rnd(-60, 60); p.vy = rnd(-70, -30); }
+        e.sub = null; e.state = 0;
+      }
+      if (e.state === 1) bound++;
+    }
+    satEMA += ((P.E ? bound / P.E : 0) - satEMA) * Math.min(1, dt * 1.5);
+    subs.forEach((p) => {
+      if (p.st === 0) move(p, dt);
+      else if (p.e) { const s = site(p.e), k = Math.min(1, 9 * dt); p.x += (s.x - p.x) * k; p.y += (s.y - p.y) * k; }
+    });
+    inhs.forEach((p) => move(p, dt));
+    prods.forEach((p) => { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.97; p.vy *= 0.97; p.life -= dt; });
+    prods = prods.filter((p) => p.life > 0);
+    while (prodTimes.length && prodTimes[0] < simT - 8) prodTimes.shift();
+    if (running) { // 底物补充（[S] ≫ [E]，浓度近似恒定）
+      const f = subs.filter((p) => p.st === 0).length, t = P.S > 0 ? Math.max(1, Math.round(P.S * 4)) : 0;
+      if (f < t) subs.push(spawn('S'));
+    }
+    if (simT >= 2) {
+      const w = Math.min(8, simT);
+      $('rm').textContent = (prodTimes.length / w).toFixed(2) + ' μM/s';
+    }
+    $('rs').textContent = (satEMA * 100).toFixed(0) + '%';
+    const a = app(); $('rv').textContent = vOf(P.S, a.V, a.K).toFixed(2) + ' μM/s';
+  }
+  function plotRect() {
+    const v = vessel(), top = v.y + v.h + 34;
+    return { x: 62, y: top, w: Math.max(80, W - 62 - 26), h: Math.max(80, H - top - 40) };
+  }
+  const SMAX = 10, VMAX_AX = () => P.E * KCAT * 1.15;
+  function drawEnzyme(e) {
+    const s = slot(e.i), x = s.x, y = s.y + Math.sin(simT * 1.6 + e.ph) * 1.5;
+    ctx.beginPath(); // 圆润主体，顶部缺口为活性位点
+    ctx.moveTo(x - 30, y - 14); ctx.lineTo(x - 10, y - 14); ctx.lineTo(x - 5, y - 4); ctx.lineTo(x + 5, y - 4);
+    ctx.lineTo(x + 10, y - 14); ctx.lineTo(x + 30, y - 14);
+    ctx.quadraticCurveTo(x + 36, y + 6, x + 22, y + 20); ctx.quadraticCurveTo(x, y + 28, x - 22, y + 20);
+    ctx.quadraticCurveTo(x - 36, y + 6, x - 30, y - 14); ctx.closePath();
+    ctx.fillStyle = e.state === 1 ? '#a98cb8' : '#c9b4d3'; ctx.fill();
+    ctx.strokeStyle = '#7a4f8c'; ctx.lineWidth = 1.6; ctx.stroke();
+    if (e.flag) { // 抑制剂：竞争性占据活性位点，非竞争性结合别构位点
+      ctx.fillStyle = '#b4472e'; ctx.beginPath();
+      const ix = mode === 1 ? x : x + 34, iy = mode === 1 ? y - 9 : y + 6;
+      ctx.moveTo(ix, iy - 7); ctx.lineTo(ix + 7, iy); ctx.lineTo(ix, iy + 7); ctx.lineTo(ix - 7, iy); ctx.closePath(); ctx.fill();
+    }
+  }
+  function drawVessel() {
+    const v = vessel();
+    ctx.fillStyle = 'rgba(251,248,241,.9)'; ctx.fillRect(v.x, v.y, v.w, v.h);
+    ctx.strokeStyle = 'rgba(45,91,138,.08)'; ctx.lineWidth = 1;
+    for (let x = v.x; x < v.x + v.w; x += 24) { ctx.beginPath(); ctx.moveTo(x, v.y); ctx.lineTo(x, v.y + v.h); ctx.stroke(); }
+    for (let y = v.y; y < v.y + v.h; y += 24) { ctx.beginPath(); ctx.moveTo(v.x, y); ctx.lineTo(v.x + v.w, y); ctx.stroke(); }
+    ctx.strokeStyle = '#1e2638'; ctx.lineWidth = 1.6; ctx.strokeRect(v.x, v.y, v.w, v.h);
+    for (let i = 0; i < Math.min(P.E, 10); i++) drawEnzyme(enz[i]);
+    subs.forEach((p) => { ctx.fillStyle = '#2d5b8a'; ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, 7); ctx.fill(); });
+    inhs.forEach((p) => {
+      ctx.fillStyle = '#b4472e'; ctx.beginPath();
+      ctx.moveTo(p.x, p.y - 5); ctx.lineTo(p.x + 5, p.y); ctx.lineTo(p.x, p.y + 5); ctx.lineTo(p.x - 5, p.y); ctx.closePath(); ctx.fill();
+    });
+    prods.forEach((p) => { ctx.globalAlpha = Math.max(0, p.life / 1.4); ctx.fillStyle = '#3e7e68'; ctx.fillRect(p.x - 4, p.y - 4, 8, 8); });
+    ctx.globalAlpha = 1;
+    ctx.font = '13px "Noto Sans SC", sans-serif'; ctx.textAlign = 'left';
+    const ly = v.y + v.h + 18; let lx = v.x;
+    const key = (draw, text) => { draw(lx + 6, ly - 4); ctx.fillStyle = '#4a5164'; ctx.fillText(text, lx + 16, ly); lx += 22 + ctx.measureText(text).width + 10; };
+    key((x, y) => { ctx.fillStyle = '#c9b4d3'; ctx.fillRect(x - 5, y - 5, 10, 10); ctx.strokeStyle = '#7a4f8c'; ctx.strokeRect(x - 5, y - 5, 10, 10); }, '酶 E');
+    key((x, y) => { ctx.fillStyle = '#2d5b8a'; ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fill(); }, '底物 S');
+    key((x, y) => { ctx.fillStyle = '#3e7e68'; ctx.fillRect(x - 4, y - 4, 8, 8); }, '产物 P');
+    if (mode > 0) key((x, y) => { ctx.fillStyle = '#b4472e'; ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x + 5, y); ctx.lineTo(x, y + 5); ctx.lineTo(x - 5, y); ctx.fill(); }, mode === 1 ? '抑制剂 I（占活性位点）' : '抑制剂 I（别构位点）');
+  }
+  function curve(pr, f, x0, x1, toX, toY) {
+    ctx.beginPath(); let first = true;
+    for (let k = 0; k <= 160; k++) {
+      const s = x0 + (x1 - x0) * k / 160, y = f(s); if (!isFinite(y)) continue;
+      const px = toX(s), py = toY(y); first ? ctx.moveTo(px, py) : ctx.lineTo(px, py); first = false;
+    }
+    ctx.stroke();
+  }
+  function drawPlot() {
+    const pr = plotRect(), a = app(), V0 = P.E * KCAT, lbl = (t, x, y, col, al) => { ctx.fillStyle = col; ctx.textAlign = al || 'left'; ctx.fillText(t, x, y); };
+    ctx.fillStyle = 'rgba(251,248,241,.9)'; ctx.fillRect(pr.x - 52, pr.y - 12, pr.w + 78, pr.h + 52);
+    ctx.font = `italic 15px ${SERIF}`;
+    ctx.save(); ctx.beginPath(); ctx.rect(pr.x, pr.y, pr.w, pr.h); ctx.clip();
+    let toX, toY, px, py;
+    if (view === 0) {
+      const ym = VMAX_AX(); toX = (s) => pr.x + s / SMAX * pr.w; toY = (v) => pr.y + pr.h - v / ym * pr.h;
+      ctx.setLineDash([6, 4]); ctx.strokeStyle = '#7d8191'; ctx.lineWidth = 1.4;
+      if (mode > 0) curve(pr, (s) => vOf(s, V0, P.Km), 0, SMAX, toX, toY);
+      ctx.setLineDash([]); ctx.strokeStyle = '#7a4f8c'; ctx.lineWidth = 2.4; curve(pr, (s) => vOf(s, a.V, a.K), 0, SMAX, toX, toY);
+      ctx.setLineDash([3, 4]); ctx.lineWidth = 1; ctx.strokeStyle = '#b8913a';
+      [[a.V, 0], [a.V / 2, 1]].forEach(([v]) => { ctx.beginPath(); ctx.moveTo(pr.x, toY(v)); ctx.lineTo(pr.x + pr.w, toY(v)); ctx.stroke(); });
+      ctx.beginPath(); ctx.moveTo(toX(a.K), toY(a.V / 2)); ctx.lineTo(toX(a.K), pr.y + pr.h); ctx.stroke();
+      px = toX(P.S); py = toY(vOf(P.S, a.V, a.K));
+    } else {
+      const xmin = -1 / Math.min(a.K, P.Km) * 1.25, xmax = 2.2, ymax = 1 / (V0 * 0.2);
+      toX = (u) => pr.x + (u - xmin) / (xmax - xmin) * pr.w; toY = (w) => pr.y + pr.h - (w + ymax * 0.08) / (ymax * 1.08) * pr.h;
+      ctx.strokeStyle = 'rgba(30,38,56,.35)'; ctx.lineWidth = 1; ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(toX(0), pr.y); ctx.lineTo(toX(0), pr.y + pr.h); ctx.moveTo(pr.x, toY(0)); ctx.lineTo(pr.x + pr.w, toY(0)); ctx.stroke();
+      ctx.setLineDash([6, 4]); ctx.strokeStyle = '#7d8191'; ctx.lineWidth = 1.4;
+      if (mode > 0) curve(pr, (u) => (1 + P.Km * u) / V0, xmin, xmax, toX, toY);
+      ctx.setLineDash([]); ctx.strokeStyle = '#7a4f8c'; ctx.lineWidth = 2.4; curve(pr, (u) => (1 + a.K * u) / a.V, xmin, xmax, toX, toY);
+      ctx.fillStyle = '#b8913a';
+      [[0, 1 / a.V], [-1 / a.K, 0]].forEach(([u, w]) => { ctx.beginPath(); ctx.arc(toX(u), toY(w), 4, 0, 7); ctx.fill(); });
+      if (P.S > 0) { px = toX(1 / P.S); py = toY(1 / vOf(P.S, a.V, a.K)); }
+    }
+    ctx.restore();
+    if (px !== undefined && py > pr.y - 20 && px < pr.x + pr.w + 20) {
+      ctx.fillStyle = '#b4472e'; ctx.beginPath(); ctx.arc(px, py, 6, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#fbf8f1'; ctx.lineWidth = 1.5; ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(30,38,56,.55)'; ctx.lineWidth = 1; ctx.setLineDash([]);
+    ctx.strokeRect(pr.x, pr.y, pr.w, pr.h);
+    ctx.font = `italic 15px ${SERIF}`;
+    if (view === 0) {
+      lbl('v (μM/s)', pr.x - 52, pr.y + 4, '#7d8191'); lbl('[S] (mM)', pr.x + pr.w, pr.y + pr.h + 30, '#7d8191', 'right');
+      lbl('Vₘₐₓ = ' + a.V.toFixed(2), pr.x + pr.w - 6, toY(a.V) - 5, '#b8913a', 'right');
+      lbl('Vₘₐₓ/2', pr.x + pr.w - 6, toY(a.V / 2) - 5, '#b8913a', 'right');
+      lbl('Kₘ = ' + a.K.toFixed(2), toX(a.K) + 5, pr.y + pr.h - 6, '#b8913a');
+      for (let s = 0; s <= SMAX; s += 2) lbl(String(s), toX(s), pr.y + pr.h + 16, '#7d8191', 'center');
+    } else {
+      lbl('1/v', pr.x - 40, pr.y + 4, '#7d8191'); lbl('1/[S]', pr.x + pr.w, pr.y + pr.h + 30, '#7d8191', 'right');
+      lbl('截距 1/Vₘₐₓ = ' + (1 / a.V).toFixed(2), toX(0) + 8, toY(1 / a.V) - 6, '#b8913a');
+      lbl('−1/Kₘ = ' + (-1 / a.K).toFixed(2), toX(-1 / a.K), Math.min(pr.y + pr.h - 6, toY(0) - 8), '#b8913a', 'center');
+    }
+    ctx.font = '12px "Noto Sans SC", sans-serif';
+    lbl(mode ? '虚线：无抑制剂  实线：有抑制剂' : '实线：米氏曲线', pr.x + pr.w, pr.y - 4, '#7d8191', 'right');
+  }
+  function draw() {
+    ctx.clearRect(0, 0, W, H); ctx.textAlign = 'left';
+    drawVessel(); drawPlot();
+  }
+  function plotToS(e) {
+    const r = cv.getBoundingClientRect(), pr = plotRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left - pr.x) / pr.w));
+    if (view === 0) return f * SMAX;
+    const a = app(), xmin = -1 / Math.min(a.K, P.Km) * 1.25, u = xmin + f * (2.2 - xmin);
+    return u > 0.1 ? 1 / u : SMAX;
+  }
+  function setS(e) {
+    const s = Math.max(0, Math.min(SMAX, Math.round(plotToS(e) * 10) / 10));
+    $('S').value = s; readParams();
+  }
+  cv.addEventListener('pointerdown', (e) => {
+    const r = cv.getBoundingClientRect(), pr = plotRect();
+    if (e.clientY - r.top > pr.y - 20) { dragging = true; cv.setPointerCapture(e.pointerId); setS(e); }
+  });
+  cv.addEventListener('pointermove', (e) => { if (dragging) setS(e); });
+  const endDrag = () => { dragging = false; };
+  cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = cv.getBoundingClientRect(); W = r.width; H = r.height;
+    cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function setPressed(ids, on) { ids.forEach((id, i) => $(id).setAttribute('aria-pressed', String(i === on))); }
+  function syncPlay() { $('play').textContent = running ? '暂停' : '继续'; $('play').setAttribute('aria-pressed', String(running)); }
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; // 首帧 rAF 时间戳可能早于脚本时刻，钳制非负
+    if (visible && running) step(dt);
+    if (visible) draw();
+    requestAnimationFrame(loop);
+  }
+  ['S', 'E', 'Km', 'I', 'Ki'].forEach((id) => $(id).addEventListener('input', readParams));
+  [0, 1, 2].forEach((m) => $('m' + m).addEventListener('click', () => { mode = m; setPressed(['m0', 'm1', 'm2'], m); enz.forEach((e) => { e.flag = false; }); readParams(); }));
+  [0, 1].forEach((v) => $('w' + v).addEventListener('click', () => { view = v; setPressed(['w0', 'w1'], v); }));
+  $('play').addEventListener('click', () => { running = !running; syncPlay(); });
+  $('reset').addEventListener('click', reset);
+  document.addEventListener('visibilitychange', () => { visible = !document.hidden; last = performance.now(); });
+  motionQuery?.addEventListener?.('change', (ev) => { if (ev.matches) { running = false; syncPlay(); } });
+  window.addEventListener('resize', resize);
+  resize(); reset(); syncPlay(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

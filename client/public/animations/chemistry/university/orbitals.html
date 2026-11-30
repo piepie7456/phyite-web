@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>原子轨道的形状 · PhyitE</title>
+<style>
+  :root { --paper:#f4efe4; --card:#fbf8f1; --ink:#1e2638; --ink3:#7d8191; --c:#7a4f8c; --red:#b4472e; --blue:#2d5b8a; --gold:#b8913a; --green:#3e7e68; --rule:rgba(30,38,56,.15); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: grid; grid-template-columns: 1fr 300px; background: var(--paper); color: var(--ink);
+    font: 14px/1.6 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+  .stage { position: relative; min-height: 0; }
+  aside { padding: 22px; border-left: 1px solid var(--rule); background: var(--card); overflow: auto; }
+  h2 { margin: 0 0 4px; font: 700 20px "Noto Serif SC", serif; }
+  .f { font: italic 20px "Cormorant Garamond", Georgia, serif; color: var(--c); margin-bottom: 12px; }
+  .orb-row { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .orb-row button { flex: 1; min-width: 30%; }
+  .row { display: flex; gap: 8px; margin-top: 12px; }
+  button { min-height: 34px; border: 1.5px solid var(--ink); border-radius: 99px; background: none; cursor: pointer; font: inherit; color: var(--ink); }
+  button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+  button.p { background: var(--ink); color: var(--paper); }
+  button[aria-pressed=true].p { background: var(--c); border-color: var(--c); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .legend { margin-top: 12px; font-size: 12px; color: var(--ink3); display: flex; gap: 14px; align-items: center; }
+  .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+  .readout { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--rule); font: 16px "Cormorant Garamond", Georgia, serif; }
+  .readout div { display: flex; justify-content: space-between; }
+  .readout span:last-child { font-weight: 600; }
+  .hint { margin-top: 12px; font-size: 12px; color: var(--ink3); }
+  @media (max-width: 700px) { body { grid-template-columns: 1fr; grid-template-rows: 56vh auto; } aside { border-left: 0; border-top: 1px solid var(--rule); } }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="stage"><canvas id="cv" role="img" aria-label="氢原子轨道电子云动画：s、p、d 轨道的 |ψ|² 概率密度点云在三维中缓慢旋转，红蓝两色表示波函数相位正负，可拖动改变视角，2s 的径向节面与 p、d 轨道的角节面清晰可见">您的浏览器不支持 Canvas。电子云点云展示 s、p、d 轨道的空间形状与节面。</canvas></div>
+<aside>
+  <h2>原子轨道的形状</h2>
+  <div class="f" id="fname">1s</div>
+  <div class="orb-row">
+    <button data-o="1s" type="button" aria-pressed="true">1s</button>
+    <button data-o="2s" type="button" aria-pressed="false">2s</button>
+    <button data-o="2pz" type="button" aria-pressed="false">2p<sub>z</sub></button>
+    <button data-o="3dz2" type="button" aria-pressed="false">3d<sub>z²</sub></button>
+    <button data-o="3dxy" type="button" aria-pressed="false">3d<sub>xy</sub></button>
+  </div>
+  <div class="row"><button id="spin" class="p" type="button" aria-pressed="true">自动旋转</button><button id="reset" type="button">重置视角</button></div>
+  <div class="legend">
+    <span><i style="background:#b4472e"></i>ψ &gt; 0</span>
+    <span><i style="background:#2d5b8a"></i>ψ &lt; 0</span>
+    <span>点密度 ∝ |ψ|²</span>
+  </div>
+  <div class="readout">
+    <div><span>角节面数 = l</span><span id="rl"></span></div>
+    <div><span>径向节面数 = n − l − 1</span><span id="rr"></span></div>
+    <div><span>点云样本数</span><span id="rn"></span></div>
+  </div>
+  <p class="hint">电子云由氢原子波函数 |ψ|² 拒绝采样得到（主量子数 n、角量子数 l 与图中名称一致，长度单位 a₀）。颜色按 ψ 的符号分红蓝：相邻两瓣符号相反，节面上 ψ = 0。2s 的两个球壳之间有一个径向节面（n − l − 1 = 1）；p 轨道有一个角节面（过核平面），d 轨道有两个。3d 仅展示两种典型取向。拖动可改变视角，自动旋转可在「减少动态效果」下保持关闭。</p>
+</aside>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let W = 0, H = 0, dpr = 1, visible = !document.hidden;
+  let points = [], yaw = 0.5, pitch = 1.05, auto = !motionQuery?.matches, drag = null;
+  const NPTS = 3200;
+  const ORB = {
+    '1s':   { n: 1, l: 0, box: 5,  f: (x, y, z) => { const r = Math.hypot(x, y, z); return [Math.exp(-r), 1]; } },
+    '2s':   { n: 2, l: 0, box: 11, f: (x, y, z) => { const r = Math.hypot(x, y, z); return [(2 - r) * Math.exp(-r / 2), Math.sign(2 - r)]; } },
+    '2pz':  { n: 2, l: 1, box: 11, f: (x, y, z) => { const r = Math.hypot(x, y, z); return [z * Math.exp(-r / 2), Math.sign(z)]; } },
+    '3dz2': { n: 3, l: 2, box: 17, f: (x, y, z) => { const r = Math.hypot(x, y, z); const v = 3 * z * z - r * r; return [v * Math.exp(-r / 3), Math.sign(v)]; } },
+    '3dxy': { n: 3, l: 2, box: 17, f: (x, y, z) => { const r = Math.hypot(x, y, z); const v = x * y; return [v * Math.exp(-r / 3), Math.sign(v)]; } },
+  };
+  let cur = '1s';
+
+  // |ψ|² 拒绝采样：在边长 2·box 的立方体内均匀撒点，按 ψ²/ψmax 概率接收
+  function sample(key) {
+    const o = ORB[key];
+    // 预扫描 ψmax：粗网格
+    let fmax = 0;
+    for (let i = 0; i < 4000; i++) {
+      const x = (Math.random() * 2 - 1) * o.box, y = (Math.random() * 2 - 1) * o.box, z = (Math.random() * 2 - 1) * o.box;
+      fmax = Math.max(fmax, Math.abs(o.f(x, y, z)[0]));
+    }
+    const pts = [];
+    let guard = 0;
+    while (pts.length < NPTS && guard++ < 400000) {
+      const x = (Math.random() * 2 - 1) * o.box, y = (Math.random() * 2 - 1) * o.box, z = (Math.random() * 2 - 1) * o.box;
+      const [v] = o.f(x, y, z);
+      if (Math.abs(v) > Math.random() * fmax) pts.push([x, y, z, Math.sign(v) || 1]);
+    }
+    points = pts;
+    $('rn').textContent = pts.length;
+    $('rl').textContent = o.l;
+    $('rr').textContent = o.n - o.l - 1;
+    $('fname').textContent = { '1s': '1s', '2s': '2s', '2pz': '2p (z 取向)', '3dz2': '3d (z² 取向)', '3dxy': '3d (xy 取向)' }[key];
+  }
+  function syncButtons() {
+    document.querySelectorAll('.orb-row button').forEach((b2) => b2.setAttribute('aria-pressed', String(b2.dataset.o === cur)));
+    $('spin').setAttribute('aria-pressed', String(auto));
+  }
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = cv.getBoundingClientRect(); W = r.width; H = r.height;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(122,79,140,.06)'; ctx.lineWidth = 1;
+    ctx.beginPath(); for (let x = 0; x < W; x += 26) { ctx.moveTo(x, 0); ctx.lineTo(x, H); } ctx.stroke();
+    const o = ORB[cur];
+    const R = Math.min(W, H) * 0.42 / o.box;
+    const cx = W / 2, cy = H / 2;
+    const cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+    // 深度排序：远的小且淡
+    const proj = points.map(([x, y, z, s]) => {
+      const x1 = x * cyw - y * syw, y1 = x * syw + y * cyw;
+      const y2 = y1 * cp - z * sp, z2 = y1 * sp + z * cp;
+      return [cx + x1 * R, cy - y2 * R, z2, s];
+    }).sort((a, b2) => a[2] - b2[2]);
+    for (const [px, py, depth, s] of proj) {
+      const dn = (depth / o.box + 1) / 2;             // 0 近 → 1 远
+      const size = 1.9 - dn * 1.1;
+      const alpha = 0.85 - dn * 0.45;
+      ctx.fillStyle = s > 0 ? `rgba(180,71,46,${alpha.toFixed(3)})` : `rgba(45,91,138,${alpha.toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(px, py, Math.max(0.5, size), 0, 7); ctx.fill();
+    }
+    // 原子核
+    ctx.fillStyle = '#1e2638';
+    ctx.beginPath(); ctx.arc(cx, cy, 3.4, 0, 7); ctx.fill();
+    // 坐标轴（轻提示）
+    ctx.strokeStyle = 'rgba(30,38,56,.35)'; ctx.lineWidth = 1;
+    const axes = [[[1, 0, 0], 'x'], [[0, 1, 0], 'y'], [[0, 0, 1], 'z']];
+    ctx.font = 'italic 12px "Cormorant Garamond", serif';
+    for (const [a, name] of axes) {
+      const [x, y, z] = a;
+      const x1 = x * cyw - y * syw, y1 = x * syw + y * cyw;
+      const y2 = y1 * cp - z * sp, z2 = y1 * sp + z * cp;
+      const ex = cx + x1 * R * 1.06, ey = cy - y2 * R * 1.06;
+      if (z2 > -0.2) { // 只画朝向观察者一侧，避免视觉杂乱
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(ex, ey); ctx.stroke();
+        ctx.fillStyle = 'rgba(30,38,56,.6)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(name, ex * 1.04 - cx * 0.04, ey * 1.04 - cy * 0.04);
+      }
+    }
+  }
+  function pos(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+  cv.addEventListener('pointerdown', (e) => { drag = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    yaw += (e.clientX - drag[0]) * 0.008;
+    pitch = Math.max(-1.4, Math.min(1.4, pitch + (e.clientY - drag[1]) * 0.008));
+    drag = [e.clientX, e.clientY];
+    if (visible) draw();
+  });
+  const endDrag = () => { drag = null; };
+  cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+  document.querySelectorAll('.orb-row button').forEach((b2) => {
+    b2.addEventListener('click', () => { cur = b2.dataset.o; sample(cur); syncButtons(); draw(); });
+  });
+  $('spin').onclick = () => { auto = !auto; syncButtons(); };
+  $('reset').onclick = () => { yaw = 0.5; pitch = 1.05; draw(); };
+  document.addEventListener('visibilitychange', () => { visible = !document.hidden; last = performance.now(); });
+  motionQuery?.addEventListener?.('change', (ev) => { if (ev.matches) { auto = false; syncButtons(); } });
+  window.addEventListener('resize', () => { resize(); draw(); });
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; // 首帧 rAF 时间戳可能早于脚本时刻，钳制非负
+    if (visible) {
+      if (auto && !drag) { yaw += dt * 0.25; draw(); }
+    }
+    requestAnimationFrame(loop);
+  }
+  resize(); sample(cur); syncButtons(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

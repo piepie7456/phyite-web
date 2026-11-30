@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>光的折射 · PhyitE</title>
+<style>
+  :root { --paper:#f4efe4; --card:#fbf8f1; --ink:#1e2638; --ink3:#7d8191; --c:#2d5b8a; --red:#b4472e; --blue:#2d5b8a; --gold:#b8913a; --green:#3e7e68; --rule:rgba(30,38,56,.15); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: grid; grid-template-columns: 1fr 290px; background: var(--paper); color: var(--ink);
+    font: 14px/1.6 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .stage { position: relative; min-height: 0; }
+  canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: default; }
+  aside { padding: 20px 22px; border-left: 1px solid var(--rule); background: var(--card); overflow: auto; }
+  h2 { margin: 0 0 4px; font: 700 20px "Noto Serif SC", serif; }
+  .f { font: italic 20px "Cormorant Garamond", Georgia, serif; color: var(--c); margin-bottom: 8px; }
+  label, .lab { display: block; margin: 14px 0 4px; color: #4a5164; }
+  label b { float: right; font: 600 16px "Cormorant Garamond", Georgia, serif; color: var(--ink); }
+  input[type=range] { width: 100%; accent-color: var(--c); }
+  .seg { display: flex; gap: 4px; margin-bottom: 4px; }
+  .seg button { flex: 1; height: 28px; font-size: 12px; padding: 0; border-width: 1px; }
+  .seg button[aria-pressed=true] { background: var(--c); border-color: var(--c); color: var(--paper); }
+  .row { display: flex; gap: 8px; margin-top: 18px; }
+  button { flex: 1; height: 36px; border: 1.5px solid var(--ink); border-radius: 99px; background: none; cursor: pointer; font: inherit; color: var(--ink); }
+  button.p { background: var(--ink); color: var(--paper); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .readout { margin-top: 18px; padding-top: 12px; border-top: 1px dashed var(--rule); font: 16px "Cormorant Garamond", Georgia, serif; }
+  .readout div { display: flex; justify-content: space-between; }
+  .readout span:last-child { font-weight: 600; }
+  #state { color: var(--c); }
+  #state.tir { color: var(--red); }
+  .hint { margin-top: 14px; font-size: 12px; color: var(--ink3); }
+  @media (max-width: 700px) { body { grid-template-columns: 1fr; grid-template-rows: 55vh auto; } aside { border-left: 0; border-top: 1px solid var(--rule); } }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="stage"><canvas id="cv" role="img" aria-label="光的折射动画：入射光线在两种介质的分界面发生反射和折射，可拖动入射光线端点改变入射角，显示法线、入射角、折射角与临界角">您的浏览器不支持 Canvas。当前演示斯涅尔定律 n₁ sinθ₁ = n₂ sinθ₂。</canvas></div>
+<aside>
+  <h2>光的折射</h2>
+  <div class="f">n₁ sin θ₁ = n₂ sin θ₂</div>
+  <div class="lab" id="lu">上方介质（入射光所在）</div>
+  <div class="seg" id="su" role="group" aria-labelledby="lu"></div>
+  <label for="n1">上方折射率 n₁ <b><span id="vn1"></span></b></label><input id="n1" type="range" min="1" max="2.5" step="0.01" value="1" />
+  <div class="lab" id="ld">下方介质</div>
+  <div class="seg" id="sd" role="group" aria-labelledby="ld"></div>
+  <label for="n2">下方折射率 n₂ <b><span id="vn2"></span></b></label><input id="n2" type="range" min="1" max="2.5" step="0.01" value="1.33" />
+  <label for="ang">入射角 θ₁ <b><span id="vang"></span>°</b></label><input id="ang" type="range" min="0" max="89" step="0.5" value="40" />
+  <div class="row"><button id="swap" type="button">交换上下介质</button></div>
+  <div class="row" style="margin-top:8px"><button id="play" class="p" type="button" aria-pressed="true">暂停</button><button id="reset" type="button">重置</button></div>
+  <div class="readout">
+    <div><span>入射角 θ₁</span><span id="r1"></span></div>
+    <div><span>反射角</span><span id="rr"></span></div>
+    <div><span>折射角 θ₂</span><span id="r2"></span></div>
+    <div><span>临界角 θc</span><span id="rc"></span></div>
+    <div><span>反射光占比 R</span><span id="rR"></span></div>
+    <div><span>状态</span><span id="state"></span></div>
+  </div>
+  <p class="hint">提示：拖动画面中的光线端点可改变入射角。把光密介质（如玻璃）放在上方、空气放在下方，增大入射角即可看到全反射。反射光占比按菲涅耳公式（非偏振光）估算，射线亮度仅作示意；不考虑色散与介质吸收。</p>
+</aside>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const MEDIA = [['空气', 1.0], ['水', 1.33], ['玻璃', 1.5], ['钻石', 2.42]];
+  const DEF = { n1: 1.0, n2: 1.33, ang: 40 };
+  const RAD = Math.PI / 180;
+  let W = 0, H = 0, dpr = 1, running = !motionQuery?.matches, dragging = false, t = 0;
+  let visible = !document.hidden, last = performance.now();
+  const P = { n1: 1, n2: 1.33, ang: 40 };
+
+  function buildSeg(box, key) {
+    MEDIA.forEach(([name, n]) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = name; b.dataset.n = n;
+      b.title = `${name} n=${n}`;
+      b.addEventListener('click', () => { $(key).value = n; readParams(); });
+      box.appendChild(b);
+    });
+  }
+  function mediumName(n) {
+    const m = MEDIA.find((x) => Math.abs(x[1] - n) < 0.005);
+    return m ? m[0] : '介质';
+  }
+  function readParams() {
+    P.n1 = +$('n1').value; P.n2 = +$('n2').value; P.ang = +$('ang').value;
+    $('vn1').textContent = P.n1.toFixed(2); $('vn2').textContent = P.n2.toFixed(2); $('vang').textContent = P.ang.toFixed(1);
+    [['su', P.n1], ['sd', P.n2]].forEach(([id, n]) => {
+      $(id).querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(Math.abs(+b.dataset.n - n) < 0.005)));
+    });
+  }
+  // 斯涅尔定律与菲涅耳反射率（非偏振光：s、p 分量平均）
+  function optics() {
+    const t1 = P.ang * RAD, s = P.n1 * Math.sin(t1) / P.n2;
+    const crit = P.n1 > P.n2 ? Math.asin(P.n2 / P.n1) : null;
+    if (s >= 1) return { t1, t2: null, tir: true, R: 1, crit };
+    const t2 = Math.asin(s), ci = Math.cos(t1), ct = Math.cos(t2);
+    const rs = ((P.n1 * ci - P.n2 * ct) / (P.n1 * ci + P.n2 * ct)) ** 2;
+    const rp = ((P.n1 * ct - P.n2 * ci) / (P.n1 * ct + P.n2 * ci)) ** 2;
+    return { t1, t2, tir: false, R: (rs + rp) / 2, crit };
+  }
+  function geom() { const L = Math.min(W * 0.46, H * 0.44); return { cx: W / 2, cy: H / 2, L }; }
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = cv.getBoundingClientRect(); W = r.width; H = r.height;
+    cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function syncPlay() { $('play').textContent = running ? '暂停' : '继续'; $('play').setAttribute('aria-pressed', String(running)); }
+  function arrow(x, y, ang, col) {
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x, y);
+    ctx.lineTo(x - 12 * Math.cos(ang - .35), y - 12 * Math.sin(ang - .35));
+    ctx.lineTo(x - 12 * Math.cos(ang + .35), y - 12 * Math.sin(ang + .35)); ctx.closePath(); ctx.fill();
+  }
+  // 从 (x0,y0) 沿方向 a 画长 len 的光线；alpha 表示相对强度；flow=true 时叠加流动的光脉冲
+  function ray(x0, y0, a, len, alpha, col, reverse) {
+    const x1 = x0 + len * Math.cos(a), y1 = y0 + len * Math.sin(a);
+    const [sx, sy, ex, ey] = reverse ? [x1, y1, x0, y0] : [x0, y0, x1, y1];
+    ctx.globalAlpha = alpha; ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.4; ctx.setLineDash([8, 22]); ctx.lineDashOffset = -t * 70;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke(); ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    arrow(reverse ? x0 + len * 0.5 * Math.cos(a) : x0 + len * Math.cos(a), reverse ? y0 + len * 0.5 * Math.sin(a) : y0 + len * Math.sin(a),
+      reverse ? a + Math.PI : a, col);
+  }
+  function arc(cx, cy, r, a0, a1, col, label, la) {
+    ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(cx, cy, r, a0, a1); ctx.stroke();
+    ctx.fillStyle = col; ctx.font = 'italic 17px "Cormorant Garamond", Georgia, serif';
+    ctx.fillText(label, cx + (r + 10) * Math.cos(la) - 5, cy + (r + 10) * Math.sin(la) + 5);
+  }
+  function draw() {
+    const { cx, cy, L } = geom(), o = optics(), t1 = o.t1;
+    ctx.clearRect(0, 0, W, H);
+    // 介质底色：折射率越大越深
+    ctx.fillStyle = `rgba(45,91,138,${0.03 + (P.n1 - 1) * 0.12})`; ctx.fillRect(0, 0, W, cy);
+    ctx.fillStyle = `rgba(45,91,138,${0.03 + (P.n2 - 1) * 0.12})`; ctx.fillRect(0, cy, W, H - cy);
+    ctx.strokeStyle = 'rgba(45,91,138,.07)'; ctx.lineWidth = 1;
+    ctx.beginPath(); for (let x = 0; x < W; x += 24) { ctx.moveTo(x, 0); ctx.lineTo(x, H); } ctx.stroke();
+    ctx.beginPath(); for (let y = 0; y < H; y += 24) { ctx.moveTo(0, y); ctx.lineTo(W, y); } ctx.stroke();
+    // 分界面
+    ctx.strokeStyle = '#1e2638'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, cy); ctx.lineTo(W, cy); ctx.stroke();
+    ctx.fillStyle = '#4a5164'; ctx.font = '600 15px "Noto Sans SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText(`${mediumName(P.n1)}  n₁ = ${P.n1.toFixed(2)}`, 16, 28);
+    ctx.fillText(`${mediumName(P.n2)}  n₂ = ${P.n2.toFixed(2)}`, 16, H - 16);
+    // 法线
+    ctx.setLineDash([5, 5]); ctx.strokeStyle = 'rgba(30,38,56,.55)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(cx, cy - L - 14); ctx.lineTo(cx, cy + L + 14); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#7d8191'; ctx.font = 'italic 16px "Cormorant Garamond", Georgia, serif'; ctx.fillText('法线', cx + 6, cy - L - 16);
+    // 临界角标记（仅光密 → 光疏）
+    if (o.crit !== null) {
+      const ca = -Math.PI / 2 - o.crit;
+      ctx.setLineDash([2, 6]); ctx.strokeStyle = '#b8913a'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + L * Math.cos(ca), cy + L * Math.sin(ca)); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#b8913a'; ctx.fillText(`θc=${(o.crit / RAD).toFixed(1)}°`, cx + L * Math.cos(ca) - 22, cy + L * Math.sin(ca) - 8);
+    }
+    // 光线：入射、反射、折射
+    const ai = -Math.PI / 2 - t1, ar = -Math.PI / 2 + t1;
+    ray(cx, cy, ai, L, 1, '#b4472e', true);
+    ray(cx, cy, ar, L, o.tir ? 1 : Math.max(0.15, Math.sqrt(o.R)), '#b8913a', false);
+    if (!o.tir) ray(cx, cy, Math.PI / 2 - o.t2, L, Math.max(0.2, Math.sqrt(1 - o.R)), '#2d5b8a', false);
+    // 角度标注
+    arc(cx, cy, 52, ai, -Math.PI / 2, '#b4472e', 'θ₁', ai / 2 - Math.PI / 4 + 0.0);
+    if (t1 > 0.02) arc(cx, cy, 72, -Math.PI / 2, ar, '#b8913a', "θ₁'", -Math.PI / 2 + t1 / 2);
+    if (!o.tir && o.t2 > 0.02) arc(cx, cy, 52, Math.PI / 2 - o.t2, Math.PI / 2, '#2d5b8a', 'θ₂', Math.PI / 2 - o.t2 / 2);
+    if (o.tir) { ctx.fillStyle = '#b4472e'; ctx.font = '700 20px "Noto Serif SC", serif'; ctx.fillText('全反射：没有折射光', cx - 80, cy + 40); }
+    // 可拖动端点
+    const hx = cx + L * Math.cos(ai), hy = cy + L * Math.sin(ai);
+    ctx.fillStyle = '#fbf8f1'; ctx.strokeStyle = '#b4472e'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(hx, hy, 11, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#b4472e'; ctx.beginPath(); ctx.arc(hx, hy, 4, 0, 7); ctx.fill();
+    ctx.fillStyle = '#1e2638'; ctx.beginPath(); ctx.arc(cx, cy, 4, 0, 7); ctx.fill();
+    // 读数
+    $('r1').textContent = P.ang.toFixed(1) + '°'; $('rr').textContent = P.ang.toFixed(1) + '°';
+    $('r2').textContent = o.tir ? '—' : (o.t2 / RAD).toFixed(1) + '°';
+    $('rc').textContent = o.crit === null ? '不存在' : (o.crit / RAD).toFixed(1) + '°';
+    $('rR').textContent = (o.R * 100).toFixed(1) + '%';
+    const st = $('state');
+    st.textContent = o.tir ? '全反射' : P.n1 < P.n2 ? '向法线偏折' : P.n1 > P.n2 ? '远离法线偏折' : '不偏折';
+    st.className = o.tir ? 'tir' : '';
+  }
+  function loop(now) {
+    if (!visible) { last = now; requestAnimationFrame(loop); return; }
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; // 首帧 rAF 时间戳可能早于脚本时刻，钳制非负
+    if (running) t += dt;
+    draw(); requestAnimationFrame(loop);
+  }
+  // 拖动入射光线端点
+  function setFromPointer(e) {
+    const { cx, cy } = geom(), r = cv.getBoundingClientRect();
+    const dx = e.clientX - r.left - cx, dy = e.clientY - r.top - cy;
+    const a = Math.atan2(Math.abs(dx), -dy) / RAD; // 入射光位于左上 → 只取与法线夹角
+    $('ang').value = Math.round(Math.max(0, Math.min(89, dy < 0 ? a : 89)) * 2) / 2; readParams();
+  }
+  cv.addEventListener('pointerdown', (e) => {
+    const { cx, cy, L } = geom(), r = cv.getBoundingClientRect(), a = -Math.PI / 2 - P.ang * RAD;
+    if (Math.hypot(e.clientX - r.left - cx - L * Math.cos(a), e.clientY - r.top - cy - L * Math.sin(a)) < 28) {
+      dragging = true; cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing';
+    }
+  });
+  cv.addEventListener('pointermove', (e) => { if (dragging) setFromPointer(e); });
+  const endDrag = () => { dragging = false; cv.style.cursor = 'default'; };
+  cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+  ['n1', 'n2', 'ang'].forEach((id) => $(id).addEventListener('input', readParams));
+  $('swap').onclick = () => { const a = $('n1').value; $('n1').value = $('n2').value; $('n2').value = a; readParams(); };
+  $('play').onclick = () => { running = !running; syncPlay(); };
+  $('reset').onclick = () => {
+    $('n1').value = DEF.n1; $('n2').value = DEF.n2; $('ang').value = DEF.ang; t = 0; readParams();
+  };
+  document.addEventListener('visibilitychange', () => { visible = !document.hidden; last = performance.now(); });
+  motionQuery?.addEventListener?.('change', (e) => { if (e.matches) { running = false; syncPlay(); } });
+  window.addEventListener('resize', resize);
+  buildSeg($('su'), 'n1'); buildSeg($('sd'), 'n2');
+  readParams(); resize(); syncPlay(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

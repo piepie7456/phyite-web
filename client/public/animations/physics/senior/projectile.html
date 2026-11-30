@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>平抛与斜抛运动 · PhyitE</title>
+<style>
+  :root { --paper:#f4efe4; --card:#fbf8f1; --ink:#1e2638; --ink3:#7d8191; --c:#2d5b8a; --red:#b4472e; --blue:#2d5b8a; --gold:#b8913a; --green:#3e7e68; --rule:rgba(30,38,56,.15); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: grid; grid-template-columns: 1fr 300px; background: var(--paper); color: var(--ink);
+    font: 14px/1.6 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .stage { position: relative; min-height: 0; }
+  canvas { width: 100%; height: 100%; display: block; }
+  aside { padding: 18px 22px; border-left: 1px solid var(--rule); background: var(--card); overflow: auto; }
+  h2 { margin: 0 0 2px; font: 700 20px "Noto Serif SC", serif; }
+  .f { font: italic 18px "Cormorant Garamond", Georgia, serif; color: var(--c); margin-bottom: 4px; }
+  label, .lab { display: block; margin: 10px 0 2px; color: #4a5164; }
+  label b { float: right; font: 600 16px "Cormorant Garamond", Georgia, serif; color: var(--ink); }
+  input[type=range] { width: 100%; accent-color: var(--c); }
+  .seg { display: flex; gap: 4px; }
+  .seg button, .tog { height: 28px; font-size: 12px; padding: 0 6px; border-width: 1px; }
+  .seg button[aria-pressed=true], .tog[aria-pressed=true] { background: var(--c); border-color: var(--c); color: var(--paper); }
+  .row { display: flex; gap: 8px; margin-top: 12px; }
+  button { flex: 1; height: 36px; border: 1.5px solid var(--ink); border-radius: 99px; background: none; cursor: pointer; font: inherit; color: var(--ink); }
+  button.p { background: var(--ink); color: var(--paper); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  table { width: 100%; margin-top: 14px; border-collapse: collapse; font: 15px "Cormorant Garamond", Georgia, serif; }
+  th { font: 12px "Noto Sans SC", "Microsoft YaHei", sans-serif; color: var(--ink3); text-align: right; font-weight: 400; padding-bottom: 2px; }
+  th:first-child, td:first-child { text-align: left; }
+  td { text-align: right; padding: 2px 0; border-bottom: 1px dashed var(--rule); font-weight: 600; }
+  td:first-child { font-weight: 400; }
+  .hint { margin-top: 12px; font-size: 12px; color: var(--ink3); }
+  @media (max-width: 700px) { body { grid-template-columns: 1fr; grid-template-rows: 54vh auto; } aside { border-left: 0; border-top: 1px solid var(--rule); } }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="stage"><canvas id="cv" role="img" aria-label="平抛与斜抛运动动画：小球按设定的初速度、抛射角和高度运动，画出轨迹、速度分量矢量与频闪残影">您的浏览器不支持 Canvas。无阻力时射程 R = v₀cosθ·t，最大高度 H = h₀ + (v₀sinθ)²/2g。</canvas></div>
+<aside>
+  <h2>平抛与斜抛运动</h2>
+  <div class="f">x = v₀cosθ·t　y = h₀ + v₀sinθ·t − ½gt²</div>
+  <label for="v0">初速度 v₀ <b><span id="vv0"></span> m/s</b></label><input id="v0" type="range" min="2" max="40" step="0.5" value="20" />
+  <label for="th">抛射角 θ <b><span id="vth"></span>°</b></label><input id="th" type="range" min="-30" max="90" step="1" value="45" />
+  <label for="h0">初始高度 h₀ <b><span id="vh0"></span> m</b></label><input id="h0" type="range" min="0" max="40" step="0.5" value="0" />
+  <div class="lab" id="lg">天体（重力加速度 g）</div>
+  <div class="seg" id="gs" role="group" aria-labelledby="lg">
+    <button type="button" data-g="9.8" aria-pressed="true">地球 9.8</button>
+    <button type="button" data-g="1.62" aria-pressed="false">月球 1.62</button>
+    <button type="button" data-g="3.71" aria-pressed="false">火星 3.71</button>
+  </div>
+  <label for="g">重力加速度 g <b><span id="vg"></span> m/s²</b></label><input id="g" type="range" min="1" max="25" step="0.01" value="9.8" />
+  <div class="row" style="margin-top:8px">
+    <button id="drag" class="tog" type="button" aria-pressed="false">空气阻力：关</button>
+    <button id="keep" class="tog" type="button" aria-pressed="false">保留上一条轨迹</button>
+  </div>
+  <div class="row"><button id="play" class="p" type="button" aria-pressed="true">暂停</button><button id="launch" type="button">重新发射</button><button id="reset" type="button">重置</button></div>
+  <table>
+    <tr><th></th><th>当前</th><th>理论(无阻力)</th></tr>
+    <tr><td>射程 R</td><td id="mR">—</td><td id="tR"></td></tr>
+    <tr><td>最大高度 H</td><td id="mH">—</td><td id="tH"></td></tr>
+    <tr><td>飞行时间 T</td><td id="mT">—</td><td id="tT"></td></tr>
+  </table>
+  <p class="hint">数值方法：RK4（四阶龙格-库塔），固定步长 1 ms；阻力模型 a = −k|v|v（k = 0.02 m⁻¹，等效球体，质量归一化），仅作示意。落地以 y = 0 为界，落点用线性插值。「当前」栏数值在运动过程中实时更新，落地后定格。无阻力时 θ = 45°（h₀ = 0）射程最远；有阻力时最佳角会小于 45°。勾选保留轨迹后调整抛射角即可对比。</p>
+</aside>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const RAD = Math.PI / 180, K = 0.02, DT = 0.001;
+  const P = { v0: 20, th: 45, h0: 0, g: 9.8, drag: false, keep: false };
+  let W = 0, H = 0, dpr = 1, running = !motionQuery?.matches, visible = !document.hidden, last = performance.now();
+  let s, path, prev, flying, T, maxH, range, strobeAt, view;
+
+  function readParams() {
+    P.v0 = +$('v0').value; P.th = +$('th').value; P.h0 = +$('h0').value; P.g = +$('g').value;
+    $('vv0').textContent = P.v0.toFixed(1); $('vth').textContent = P.th; $('vh0').textContent = P.h0.toFixed(1); $('vg').textContent = P.g.toFixed(2);
+    $('gs').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(Math.abs(+b.dataset.g - P.g) < 0.005)));
+    const a = P.th * RAD, vy = P.v0 * Math.sin(a), vx = P.v0 * Math.cos(a);
+    const tt = (vy + Math.sqrt(vy * vy + 2 * P.g * P.h0)) / P.g;
+    $('tT').textContent = tt.toFixed(2) + ' s'; $('tR').textContent = (vx * tt).toFixed(2) + ' m';
+    $('tH').textContent = (P.h0 + (vy > 0 ? vy * vy / (2 * P.g) : 0)).toFixed(2) + ' m';
+    view = null;
+  }
+  function launch(saveOld) {
+    if (saveOld && P.keep && path && path.length > 1) ghost = path; else if (!P.keep) ghost = null;
+    const a = P.th * RAD;
+    s = { x: 0, y: P.h0, vx: P.v0 * Math.cos(a), vy: P.v0 * Math.sin(a) };
+    path = [[0, P.h0]]; T = 0; maxH = P.h0; range = 0; flying = true; strobeAt = 0;
+    stamps = [[0, P.h0, s.vx, s.vy]];
+    $('mR').textContent = '0.00 m'; $('mH').textContent = P.h0.toFixed(2) + ' m'; $('mT').textContent = '0.00 s';
+  }
+  let ghost = null, stamps = [];
+  function acc(vx, vy) {
+    const sp = P.drag ? K * Math.hypot(vx, vy) : 0;
+    return [-sp * vx, -P.g - sp * vy];
+  }
+  function step() {
+    const f = (x, y, vx, vy) => { const [ax, ay] = acc(vx, vy); return [vx, vy, ax, ay]; };
+    const { x, y, vx, vy } = s;
+    const k1 = f(x, y, vx, vy);
+    const k2 = f(x + k1[0] * DT / 2, y + k1[1] * DT / 2, vx + k1[2] * DT / 2, vy + k1[3] * DT / 2);
+    const k3 = f(x + k2[0] * DT / 2, y + k2[1] * DT / 2, vx + k2[2] * DT / 2, vy + k2[3] * DT / 2);
+    const k4 = f(x + k3[0] * DT, y + k3[1] * DT, vx + k3[2] * DT, vy + k3[3] * DT);
+    const px = s.x, py = s.y, pT = T;
+    s.x += DT / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]);
+    s.y += DT / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]);
+    s.vx += DT / 6 * (k1[2] + 2 * k2[2] + 2 * k3[2] + k4[2]);
+    s.vy += DT / 6 * (k1[3] + 2 * k2[3] + 2 * k3[3] + k4[3]);
+    T += DT;
+    if (s.y <= 0 && py > 0 || (s.y <= 0 && P.h0 === 0 && T > DT * 2)) { // 落地：线性插值
+      const r = py > 0 ? py / (py - s.y) : 0;
+      s.x = px + (s.x - px) * r; s.y = 0; T = pT + DT * r; flying = false;
+    }
+    if (s.y > maxH) maxH = s.y;
+    if (Math.round(T * 1000) % 20 === 0) path.push([s.x, s.y]);
+    if (!flying) path.push([s.x, 0]);
+    range = s.x;
+  }
+  function fit() { // 视图范围：覆盖当前与理论轨迹
+    const a = P.th * RAD, vy = P.v0 * Math.sin(a), vx = P.v0 * Math.cos(a);
+    const tt = (vy + Math.sqrt(vy * vy + 2 * P.g * P.h0)) / P.g;
+    const xmax = Math.max(10, vx * tt, ghost ? ghost[ghost.length - 1][0] : 0, range);
+    const ymax = Math.max(6, P.h0 + (vy > 0 ? vy * vy / (2 * P.g) : 0), maxH, ghost ? Math.max(...ghost.map((p) => p[1])) : 0);
+    const sc = Math.min((W - 90) / (xmax * 1.08), (H - 90) / (ymax * 1.2));
+    view = { sc, xmax, ymax };
+  }
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = cv.getBoundingClientRect(); W = r.width; H = r.height;
+    cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); view = null;
+  }
+  function arrow(x0, y0, x1, y1, col, lab) {
+    const a = Math.atan2(y1 - y0, x1 - x0), l = Math.hypot(x1 - x0, y1 - y0);
+    if (l < 3) return;
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - 9 * Math.cos(a - .4), y1 - 9 * Math.sin(a - .4));
+    ctx.lineTo(x1 - 9 * Math.cos(a + .4), y1 - 9 * Math.sin(a + .4)); ctx.closePath(); ctx.fill();
+    if (lab) { ctx.font = 'italic 16px "Cormorant Garamond", Georgia, serif'; ctx.fillText(lab, x1 + 5, y1 - 5); }
+  }
+  function draw() {
+    if (!view) fit();
+    const { sc } = view, ox = 50, oy = H - 44;
+    const X = (x) => ox + x * sc, Y = (y) => oy - y * sc;
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(45,91,138,.07)'; ctx.lineWidth = 1;
+    ctx.beginPath(); for (let x = 0; x < W; x += 24) { ctx.moveTo(x, 0); ctx.lineTo(x, H); } ctx.stroke();
+    ctx.beginPath(); for (let y = 0; y < H; y += 24) { ctx.moveTo(0, y); ctx.lineTo(W, y); } ctx.stroke();
+    // 地面与刻度
+    ctx.fillStyle = 'rgba(62,126,104,.18)'; ctx.fillRect(0, oy, W, H - oy);
+    ctx.strokeStyle = '#1e2638'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, oy); ctx.lineTo(W, oy); ctx.stroke();
+    const nice = [1, 2, 5, 10, 20, 50, 100, 200]; const tick = nice.find((n) => n * sc >= 60) || 200;
+    ctx.fillStyle = '#7d8191'; ctx.font = '12px "Cormorant Garamond", Georgia, serif'; ctx.lineWidth = 1; ctx.strokeStyle = '#7d8191';
+    for (let m = 0; X(m) < W - 10; m += tick) { ctx.beginPath(); ctx.moveTo(X(m), oy); ctx.lineTo(X(m), oy + 5); ctx.stroke(); ctx.fillText(m + ' m', X(m) - 8, oy + 18); }
+    for (let m = tick; Y(m) > 10; m += tick) { ctx.beginPath(); ctx.moveTo(ox, Y(m)); ctx.lineTo(ox - 5, Y(m)); ctx.stroke(); ctx.fillText(m + '', ox - 26, Y(m) + 4); }
+    // 发射平台
+    if (P.h0 > 0) { ctx.fillStyle = '#c9c2b0'; ctx.fillRect(ox - 26, Y(P.h0), 26, P.h0 * sc); ctx.strokeStyle = '#1e2638'; ctx.strokeRect(ox - 26, Y(P.h0), 26, P.h0 * sc); }
+    // 保留的上一条轨迹
+    if (ghost) {
+      ctx.setLineDash([6, 5]); ctx.strokeStyle = 'rgba(125,129,145,.9)'; ctx.lineWidth = 1.6; ctx.beginPath();
+      ghost.forEach((p, i) => (i ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1])))); ctx.stroke(); ctx.setLineDash([]);
+      const e = ghost[ghost.length - 1]; ctx.fillStyle = '#7d8191'; ctx.font = '13px "Noto Sans SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText(`上一条 R=${e[0].toFixed(1)} m`, X(e[0]) - 40, oy - 8);
+    }
+    // 理论（无阻力）轨迹，淡色参考
+    if (P.drag) {
+      const a = P.th * RAD, vy = P.v0 * Math.sin(a), vx = P.v0 * Math.cos(a), tt = (vy + Math.sqrt(vy * vy + 2 * P.g * P.h0)) / P.g;
+      ctx.setLineDash([2, 4]); ctx.strokeStyle = 'rgba(45,91,138,.45)'; ctx.lineWidth = 1.4; ctx.beginPath();
+      for (let i = 0; i <= 60; i++) { const tm = tt * i / 60; const px = X(vx * tm), py = Y(P.h0 + vy * tm - 0.5 * P.g * tm * tm); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+    // 当前轨迹
+    ctx.strokeStyle = '#2d5b8a'; ctx.lineWidth = 2.2; ctx.beginPath();
+    path.forEach((p, i) => (i ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1])))); ctx.stroke();
+    // 频闪残影（每 0.2 s）
+    stamps.forEach((p) => { ctx.fillStyle = 'rgba(45,91,138,.28)'; ctx.beginPath(); ctx.arc(X(p[0]), Y(p[1]), 6, 0, 7); ctx.fill(); });
+    // 小球与速度矢量
+    const bx = X(s.x), by = Y(s.y), vs = Math.min(5, 70 / Math.max(P.v0, 1));
+    ctx.fillStyle = '#3e7e68'; ctx.strokeStyle = '#3e7e68'; arrow(bx, by, bx + s.vx * vs, by, '#3e7e68', 'vₓ');
+    arrow(bx, by, bx, by - s.vy * vs, '#b4472e', 'v_y');
+    arrow(bx, by, bx + s.vx * vs, by - s.vy * vs, '#b8913a', 'v');
+    const g = ctx.createRadialGradient(bx - 3, by - 3, 1, bx, by, 9); g.addColorStop(0, '#4f7fb0'); g.addColorStop(1, '#2d5b8a');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bx, by, 8, 0, 7); ctx.fill();
+    ctx.fillStyle = '#1e2638'; ctx.font = '14px "Noto Sans SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText(`t = ${T.toFixed(2)} s　vₓ = ${s.vx.toFixed(1)}　v_y = ${s.vy.toFixed(1)} m/s　|v| = ${Math.hypot(s.vx, s.vy).toFixed(1)} m/s`, 16, 26);
+    if (flying || range > 0) { $('mR').textContent = range.toFixed(2) + ' m'; $('mH').textContent = maxH.toFixed(2) + ' m'; $('mT').textContent = T.toFixed(2) + ' s'; }
+  }
+  function syncPlay() { $('play').textContent = running ? '暂停' : '继续'; $('play').setAttribute('aria-pressed', String(running)); }
+  function loop(now) {
+    if (!visible) { last = now; requestAnimationFrame(loop); return; }
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; // 首帧 rAF 时间戳可能早于脚本时刻，钳制非负
+    if (running && flying) {
+      const n = Math.round(dt / DT);
+      for (let i = 0; i < n && flying; i++) {
+        step();
+        if (T >= strobeAt + 0.2 - 1e-9) { strobeAt += 0.2; stamps.push([s.x, s.y]); }
+      }
+      if (!flying) { view = null; }
+      else if (s.x > view?.xmax * 1.02 || maxH > (view?.ymax ?? 0)) view = null;
+    }
+    draw(); requestAnimationFrame(loop);
+  }
+  const relaunch = () => { readParams(); launch(true); };
+  ['v0', 'th', 'h0', 'g'].forEach((id) => $(id).addEventListener('input', relaunch));
+  $('gs').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { $('g').value = b.dataset.g; relaunch(); }));
+  $('drag').onclick = () => { P.drag = !P.drag; $('drag').setAttribute('aria-pressed', String(P.drag)); $('drag').textContent = '空气阻力：' + (P.drag ? '开' : '关'); relaunch(); };
+  $('keep').onclick = () => {
+    P.keep = !P.keep; $('keep').setAttribute('aria-pressed', String(P.keep));
+    if (P.keep && !flying && path.length > 1) ghost = path; else if (!P.keep) ghost = null;
+    view = null;
+  };
+  $('launch').onclick = () => { if (P.keep && path.length > 1) ghost = path; launch(false); view = null; running = true; syncPlay(); };
+  $('play').onclick = () => { running = !running; syncPlay(); };
+  $('reset').onclick = () => {
+    Object.assign(P, { drag: false, keep: false }); ghost = null;
+    $('v0').value = 20; $('th').value = 45; $('h0').value = 0; $('g').value = 9.8;
+    $('drag').setAttribute('aria-pressed', 'false'); $('drag').textContent = '空气阻力：关'; $('keep').setAttribute('aria-pressed', 'false');
+    readParams(); launch(false);
+  };
+  document.addEventListener('visibilitychange', () => { visible = !document.hidden; last = performance.now(); });
+  motionQuery?.addEventListener?.('change', (e) => { if (e.matches) { running = false; syncPlay(); } });
+  window.addEventListener('resize', resize);
+  readParams(); launch(false); resize(); syncPlay(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

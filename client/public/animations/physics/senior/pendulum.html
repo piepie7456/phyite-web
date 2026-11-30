@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>单摆的运动 · PhyitE</title>
+<style>
+  :root { --paper:#f4efe4; --card:#fbf8f1; --ink:#1e2638; --ink3:#7d8191; --c:#2d5b8a; --red:#b4472e; --gold:#b8913a; --rule:rgba(30,38,56,.15); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: grid; grid-template-columns: 1fr 280px; background: var(--paper); color: var(--ink);
+    font: 14px/1.6 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  canvas { width: 100%; height: 100%; display: block; }
+  .stage { position: relative; min-height: 0; }
+  aside { padding: 22px 22px; border-left: 1px solid var(--rule); background: var(--card); overflow: auto; }
+  h2 { margin: 0 0 4px; font: 700 20px "Noto Serif SC", serif; }
+  .f { font: italic 20px "Cormorant Garamond", Georgia, serif; color: var(--c); margin-bottom: 18px; }
+  label { display: block; margin: 16px 0 4px; color: #4a5164; }
+  label b { float: right; font: 600 16px "Cormorant Garamond", Georgia, serif; color: var(--ink); }
+  input[type=range] { width: 100%; accent-color: var(--c); }
+  .row { display: flex; gap: 8px; margin-top: 22px; }
+  button { flex: 1; height: 36px; border: 1.5px solid var(--ink); border-radius: 99px; background: none; cursor: pointer; font: inherit; }
+  button.p { background: var(--ink); color: var(--paper); }
+  .readout { margin-top: 22px; padding-top: 14px; border-top: 1px dashed var(--rule); font: 16px "Cormorant Garamond", Georgia, serif; }
+  .readout div { display: flex; justify-content: space-between; }
+  .readout span:last-child { font-weight: 600; }
+  .hint { margin-top: 16px; font-size: 12px; color: var(--ink3); }
+  @media (max-width: 700px) { body { grid-template-columns: 1fr; grid-template-rows: 58vh auto; } aside { border-left: 0; border-top: 1px solid var(--rule); } }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="stage"><canvas id="cv" role="img" aria-label="单摆运动动画：可拖动摆球，下方实时绘制 θ–t 图像">您的浏览器不支持 Canvas。</canvas></div>
+<aside>
+  <h2>单摆的运动</h2>
+  <div class="f">T = 2π √(L / g)</div>
+  <label for="L">摆长 L <b><span id="vL"></span> m</b></label><input id="L" type="range" min="0.3" max="2.5" step="0.05" value="1.2" />
+  <label for="g">重力加速度 g <b><span id="vg"></span> m/s²</b></label><input id="g" type="range" min="1.6" max="24.8" step="0.1" value="9.8" />
+  <label for="t0">初始摆角 θ₀ <b><span id="vt"></span>°</b></label><input id="t0" type="range" min="5" max="80" step="1" value="30" />
+  <label for="d">阻尼系数 γ <b><span id="vd"></span></b></label><input id="d" type="range" min="0" max="0.6" step="0.01" value="0.05" />
+  <div class="row"><button id="play" class="p" type="button" aria-pressed="true">暂停</button><button id="reset" type="button">重置</button></div>
+  <div class="readout">
+    <div><span>理论周期 (小角)</span><span id="T"></span></div>
+    <div><span>当前摆角 θ</span><span id="th"></span></div>
+    <div><span>已测周期</span><span id="Tm">—</span></div>
+  </div>
+  <p class="hint">提示：拖动画面中的摆球可以手动设定初始位置。月球 g≈1.6，木星 g≈24.8。</p>
+</aside>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let W = 0, H = 0, dpr = 1;
+  let theta, omega, t, running = !motionQuery?.matches, dragging = false, history = [], lastCross = null, measured = null;
+  let visible = !document.hidden;
+  const P = { L: 1.2, g: 9.8, t0: 30, d: 0.05 };
+
+  function readParams() {
+    P.L = +$('L').value; P.g = +$('g').value; P.t0 = +$('t0').value; P.d = +$('d').value;
+    $('vL').textContent = P.L.toFixed(2); $('vg').textContent = P.g.toFixed(1);
+    $('vt').textContent = P.t0; $('vd').textContent = P.d.toFixed(2);
+    $('T').textContent = (2 * Math.PI * Math.sqrt(P.L / P.g)).toFixed(3) + ' s';
+  }
+  function reset() { theta = P.t0 * Math.PI / 180; omega = 0; t = 0; history = []; lastCross = null; measured = null; $('Tm').textContent = '—'; }
+  function syncPlayButton() {
+    $('play').textContent = running ? '暂停' : '继续';
+    $('play').setAttribute('aria-pressed', String(running));
+  }
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = cv.getBoundingClientRect(); W = r.width; H = r.height;
+    cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  // RK4 on θ'' = -(g/L) sin θ - γ θ'
+  const acc = (th, om) => -(P.g / P.L) * Math.sin(th) - P.d * om;
+  function step(dt) {
+    const k1t = omega, k1o = acc(theta, omega);
+    const k2t = omega + k1o * dt / 2, k2o = acc(theta + k1t * dt / 2, omega + k1o * dt / 2);
+    const k3t = omega + k2o * dt / 2, k3o = acc(theta + k2t * dt / 2, omega + k2o * dt / 2);
+    const k4t = omega + k3o * dt, k4o = acc(theta + k3t * dt, omega + k3o * dt);
+    const prev = theta;
+    theta += dt / 6 * (k1t + 2 * k2t + 2 * k3t + k4t);
+    omega += dt / 6 * (k1o + 2 * k2o + 2 * k3o + k4o);
+    t += dt;
+    if (prev < 0 && theta >= 0) { // upward zero crossing → one full period
+      if (lastCross !== null) { measured = t - lastCross; $('Tm').textContent = measured.toFixed(3) + ' s'; }
+      lastCross = t;
+    }
+  }
+  function geom() {
+    const plotH = H * 0.3;
+    const pivot = { x: W * 0.5, y: H * 0.1 };
+    const scale = (H - plotH - pivot.y - 40) / 2.6;
+    return { pivot, scale, plotH };
+  }
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    const { pivot, scale, plotH } = geom();
+    const len = P.L * scale;
+    const bx = pivot.x + len * Math.sin(theta), by = pivot.y + len * Math.cos(theta);
+    // grid
+    ctx.strokeStyle = 'rgba(45,91,138,.07)'; ctx.lineWidth = 1;
+    ctx.beginPath(); for (let x = 0; x < W; x += 24) { ctx.moveTo(x, 0); ctx.lineTo(x, H); } ctx.stroke();
+    ctx.beginPath(); for (let y = 0; y < H; y += 24) { ctx.moveTo(0, y); ctx.lineTo(W, y); } ctx.stroke();
+    // ceiling
+    ctx.strokeStyle = '#1e2638'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(pivot.x - 80, pivot.y); ctx.lineTo(pivot.x + 80, pivot.y); ctx.stroke();
+    ctx.lineWidth = 1;
+    for (let x = -80; x < 80; x += 10) { ctx.beginPath(); ctx.moveTo(pivot.x + x + 8, pivot.y); ctx.lineTo(pivot.x + x, pivot.y - 8); ctx.stroke(); }
+    // vertical & arc
+    ctx.setLineDash([3, 5]); ctx.strokeStyle = 'rgba(30,38,56,.4)';
+    ctx.beginPath(); ctx.moveTo(pivot.x, pivot.y); ctx.lineTo(pivot.x, pivot.y + len + 20); ctx.stroke();
+    const a0 = P.t0 * Math.PI / 180;
+    ctx.beginPath(); ctx.arc(pivot.x, pivot.y, len, Math.PI / 2 - a0, Math.PI / 2 + a0); ctx.stroke();
+    ctx.setLineDash([]);
+    // angle arc
+    ctx.strokeStyle = '#b4472e'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(pivot.x, pivot.y, 46, Math.PI / 2, Math.PI / 2 - theta, theta > 0); ctx.stroke();
+    ctx.fillStyle = '#b4472e'; ctx.font = 'italic 18px "Cormorant Garamond", Georgia, serif';
+    ctx.fillText('θ', pivot.x + 56 * Math.sin(theta / 2) - 4, pivot.y + 62 * Math.cos(theta / 2));
+    // string & bob
+    ctx.strokeStyle = '#1e2638'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(pivot.x, pivot.y); ctx.lineTo(bx, by); ctx.stroke();
+    ctx.fillStyle = '#1e2638'; ctx.beginPath(); ctx.arc(pivot.x, pivot.y, 4, 0, 7); ctx.fill();
+    const grd = ctx.createRadialGradient(bx - 6, by - 6, 2, bx, by, 18);
+    grd.addColorStop(0, '#4f7fb0'); grd.addColorStop(1, '#2d5b8a');
+    ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(bx, by, 16, 0, 7); ctx.fill();
+    // velocity vector
+    const v = omega * P.L; const vs = 22;
+    ctx.strokeStyle = '#b8913a'; ctx.lineWidth = 2;
+    const vx = Math.cos(theta) * v * vs, vy = -Math.sin(theta) * v * vs;
+    if (Math.abs(v) > 0.02) {
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + vx, by + vy); ctx.stroke();
+      const ang = Math.atan2(vy, vx);
+      ctx.beginPath(); ctx.moveTo(bx + vx, by + vy);
+      ctx.lineTo(bx + vx - 8 * Math.cos(ang - .4), by + vy - 8 * Math.sin(ang - .4));
+      ctx.lineTo(bx + vx - 8 * Math.cos(ang + .4), by + vy - 8 * Math.sin(ang + .4)); ctx.closePath();
+      ctx.fillStyle = '#b8913a'; ctx.fill();
+    }
+    // θ–t plot
+    const top = H - plotH - 10, left = 50, right = W - 20, mid = top + plotH / 2;
+    ctx.fillStyle = 'rgba(251,248,241,.85)'; ctx.fillRect(left - 40, top - 10, right - left + 50, plotH + 16);
+    ctx.strokeStyle = 'rgba(30,38,56,.5)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(left, top); ctx.lineTo(left, top + plotH); ctx.moveTo(left, mid); ctx.lineTo(right, mid); ctx.stroke();
+    ctx.fillStyle = '#7d8191'; ctx.font = 'italic 15px "Cormorant Garamond", Georgia, serif';
+    ctx.fillText('θ', left - 22, top + 12); ctx.fillText('t', right - 8, mid - 6);
+    const span = 12; // seconds shown
+    const amp = Math.max(a0, 0.1);
+    ctx.strokeStyle = '#2d5b8a'; ctx.lineWidth = 1.6; ctx.beginPath();
+    history.forEach((p, i) => {
+      const x = left + ((p.t - Math.max(0, t - span)) / span) * (right - left);
+      const y = mid - (p.th / amp) * (plotH / 2 - 6);
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    });
+    ctx.stroke();
+    $('th').textContent = (theta * 180 / Math.PI).toFixed(1) + '°';
+  }
+  let last = performance.now();
+  function loop(now) {
+    if (!visible) { last = now; requestAnimationFrame(loop); return; }
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; // 首帧 rAF 时间戳可能早于脚本时刻，钳制非负
+    if (running && !dragging) {
+      const n = 8; for (let i = 0; i < n; i++) step(dt / n);
+      history.push({ t, th: theta });
+      while (history.length && history[0].t < t - 12) history.shift();
+    }
+    draw(); requestAnimationFrame(loop);
+  }
+  // drag the bob
+  cv.addEventListener('pointerdown', (e) => {
+    const { pivot, scale } = geom(); const r = cv.getBoundingClientRect();
+    const bx = pivot.x + P.L * scale * Math.sin(theta), by = pivot.y + P.L * scale * Math.cos(theta);
+    if (Math.hypot(e.clientX - r.left - bx, e.clientY - r.top - by) < 30) { dragging = true; cv.setPointerCapture(e.pointerId); }
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const { pivot } = geom(); const r = cv.getBoundingClientRect();
+    theta = Math.max(-1.45, Math.min(1.45, Math.atan2(e.clientX - r.left - pivot.x, e.clientY - r.top - pivot.y)));
+    omega = 0;
+  });
+  cv.addEventListener('pointerup', () => {
+    if (!dragging) return; dragging = false;
+    $('t0').value = Math.round(Math.abs(theta) * 180 / Math.PI); readParams();
+    t = 0; history = []; lastCross = null;
+  });
+  ['L', 'g', 'd'].forEach((id) => $(id).addEventListener('input', readParams));
+  $('t0').addEventListener('input', () => { readParams(); reset(); });
+  $('play').onclick = () => { running = !running; syncPlayButton(); };
+  $('reset').onclick = () => { readParams(); reset(); };
+  document.addEventListener('visibilitychange', () => {
+    visible = !document.hidden;
+    last = performance.now();
+  });
+  motionQuery?.addEventListener?.('change', (event) => {
+    if (event.matches) { running = false; syncPlayButton(); }
+  });
+  window.addEventListener('resize', resize);
+  readParams(); reset(); resize(); syncPlayButton(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

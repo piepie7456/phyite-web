@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>原子结构与核外电子排布 · PhyitE</title>
+<style>
+  :root { --paper:#f4efe4; --card:#fbf8f1; --ink:#1e2638; --ink3:#7d8191; --c:#3e7e68; --red:#b4472e; --blue:#2d5b8a; --gold:#b8913a; --rule:rgba(30,38,56,.15); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: grid; grid-template-columns: 1fr 300px; background: var(--paper); color: var(--ink);
+    font: 14px/1.6 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .stage { position: relative; min-height: 0; }
+  canvas { width: 100%; height: 100%; display: block; }
+  aside { padding: 22px; border-left: 1px solid var(--rule); background: var(--card); overflow: auto; }
+  h2 { margin: 0 0 14px; font: 700 20px "Noto Serif SC", serif; }
+  .table { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+  .table button { aspect-ratio: 1; padding: 0; border: 1px solid var(--rule); border-radius: 3px; background: var(--paper); cursor: pointer;
+    font: 600 14px "Cormorant Garamond", Georgia, serif; color: var(--ink); transition: background .2s; }
+  .table button:hover { border-color: var(--c); }
+  .table button.on { background: var(--c); color: var(--paper); border-color: var(--c); }
+  .card { margin-top: 20px; padding: 16px; border: 1.5px solid var(--ink); position: relative; background: var(--paper); }
+  .card .z { position: absolute; left: 12px; top: 8px; font: 600 16px "Cormorant Garamond", Georgia, serif; }
+  .card .m { position: absolute; right: 12px; top: 8px; font: 14px "Cormorant Garamond", Georgia, serif; color: var(--ink3); }
+  .card .sym { text-align: center; font: 600 56px/1.1 "Cormorant Garamond", Georgia, serif; margin-top: 12px; color: var(--c); }
+  .card .nm { text-align: center; font: 700 16px "Noto Serif SC", serif; }
+  .readout { margin-top: 18px; font: 16px "Cormorant Garamond", Georgia, serif; }
+  .readout div { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px dashed var(--rule); }
+  .readout span:last-child { font-weight: 600; }
+  .legend { display: flex; gap: 14px; margin-top: 16px; font-size: 12px; color: var(--ink3); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+  @media (max-width: 760px) { body { grid-template-columns: 1fr; grid-template-rows: 52vh auto; } aside { border-left: 0; border-top: 1px solid var(--rule); } }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="stage"><canvas id="cv" role="img" aria-label="原子结构动画：按电子层显示质子和中子在原子核内、电子在壳层上运动">您的浏览器不支持 Canvas。</canvas></div>
+<aside>
+  <h2>选择元素（1–20 号）</h2>
+  <div class="table" id="tbl" role="group" aria-label="元素选择"></div>
+  <div class="card">
+    <span class="z" id="cz"></span><span class="m" id="cm"></span>
+    <div class="sym" id="cs"></div>
+    <div class="nm" id="cn"></div>
+  </div>
+  <div class="readout">
+    <div><span>质子数 p⁺</span><span id="rp"></span></div>
+    <div><span>中子数 n⁰（常见同位素）</span><span id="rn"></span></div>
+    <div><span>电子排布</span><span id="re"></span></div>
+    <div><span>最外层电子数</span><span id="rv"></span></div>
+  </div>
+  <div class="legend"><span><i style="background:#b4472e"></i>质子</span><span><i style="background:#9aa0ad"></i>中子</span><span><i style="background:#2d5b8a"></i>电子</span></div>
+</aside>
+<script>
+(() => {
+  const E = [
+    ['H','氢',1,0],['He','氦',4,2],['Li','锂',7,4],['Be','铍',9,5],['B','硼',11,6],['C','碳',12,6],['N','氮',14,7],['O','氧',16,8],
+    ['F','氟',19,10],['Ne','氖',20,10],['Na','钠',23,12],['Mg','镁',24,12],['Al','铝',27,14],['Si','硅',28,14],['P','磷',31,16],['S','硫',32,16],
+    ['Cl','氯',35,18],['Ar','氩',40,22],['K','钾',39,20],['Ca','钙',40,20],
+  ];
+  // 周期表布局：[原子序数, 列]
+  const layout = [[1,0],[2,7],[3,0],[4,1],[5,2],[6,3],[7,4],[8,5],[9,6],[10,7],[11,0],[12,1],[13,2],[14,3],[15,4],[16,5],[17,6],[18,7],[19,0],[20,1]];
+  const shells = (z) => { const cap = [2, 8, 8, 2]; const out = []; let r = z; for (const c of cap) { if (r <= 0) break; out.push(Math.min(c, r)); r -= c; } return out; };
+  const $ = (id) => document.getElementById(id);
+  const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const tbl = $('tbl');
+  const cells = [];
+  layout.forEach(([z, c]) => {
+    const r = z <= 2 ? 0 : z <= 10 ? 1 : z <= 18 ? 2 : 3;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = E[z - 1][0];
+    b.title = `${z} ${E[z - 1][1]}`;
+    b.setAttribute('aria-label', `第 ${z} 号元素 ${E[z - 1][1]}`);
+    b.style.gridRow = r + 1; b.style.gridColumn = c + 1; b.onclick = () => select(z);
+    tbl.appendChild(b); cells[z] = b;
+  });
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  let W, H, Z = 6, nucleus = [], appear = 0, t = 0, last = performance.now();
+  function select(z) {
+    Z = z; appear = 0; const [s, n, m, neu] = E[z - 1];
+    cells.forEach((b, i) => {
+      if (!b) return;
+      b.classList.toggle('on', i === z);
+      b.setAttribute('aria-pressed', String(i === z));
+    });
+    $('cz').textContent = z; $('cm').textContent = m; $('cs').textContent = s; $('cn').textContent = n;
+    $('rp').textContent = z; $('rn').textContent = neu; const sh = shells(z);
+    $('re').textContent = sh.join(' , '); $('rv').textContent = sh[sh.length - 1];
+    // pack nucleons in a golden-angle spiral
+    const parts = []; for (let i = 0; i < z; i++) parts.push(1); for (let i = 0; i < neu; i++) parts.push(0);
+    for (let i = parts.length - 1; i > 0; i--) { const j = (i * 7919) % (i + 1); [parts[i], parts[j]] = [parts[j], parts[i]]; }
+    nucleus = parts.map((p, i) => { const r = Math.sqrt(i + 0.5), a = i * 2.39996; return { p, x: r * Math.cos(a), y: r * Math.sin(a) }; });
+  }
+  function resize() {
+    const d = Math.min(devicePixelRatio || 1, 2), r = cv.getBoundingClientRect();
+    W = r.width; H = r.height; cv.width = W * d; cv.height = H * d;
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+  }
+  function draw(time) {
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(62,126,104,.07)'; ctx.lineWidth = 1;
+    ctx.beginPath(); for (let x = 0; x < W; x += 24) { ctx.moveTo(x, 0); ctx.lineTo(x, H); } ctx.stroke();
+    ctx.beginPath(); for (let y = 0; y < H; y += 24) { ctx.moveTo(0, y); ctx.lineTo(W, y); } ctx.stroke();
+    const cx = W / 2, cy = H / 2, sh = shells(Z);
+    const maxR = Math.min(W, H) * 0.44, nr = Math.max(7, Math.min(10, maxR / 18));
+    const step = (maxR - 40) / 4;
+    // shells
+    sh.forEach((cnt, i) => {
+      const R = 46 + step * (i + 0.6);
+      ctx.strokeStyle = 'rgba(30,38,56,.35)'; ctx.lineWidth = 1; ctx.setLineDash([3, 5]);
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2 * appear); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#7d8191'; ctx.font = 'italic 15px "Cormorant Garamond", Georgia, serif';
+      ctx.fillText(['K', 'L', 'M', 'N'][i], cx + R * Math.cos(-0.6) + 6, cy + R * Math.sin(-0.6));
+      const speed = 0.9 / (i + 1);
+      for (let k = 0; k < cnt; k++) {
+        const a = time * speed + (k / cnt) * Math.PI * 2 + i * 0.4;
+        const x = cx + R * Math.cos(a), y = cy + R * Math.sin(a);
+        ctx.fillStyle = 'rgba(45,91,138,.15)'; ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.fill();
+        ctx.fillStyle = '#2d5b8a'; ctx.beginPath(); ctx.arc(x, y, 5 * appear, 0, 7); ctx.fill();
+      }
+    });
+    // nucleus
+    const s = Math.min(nr * 0.9, 34 / Math.sqrt(nucleus.length + 1));
+    nucleus.forEach((n) => {
+      const x = cx + n.x * s * 1.7 + Math.sin(time * 3 + n.x) * 0.6, y = cy + n.y * s * 1.7 + Math.cos(time * 3 + n.y) * 0.6;
+      const g = ctx.createRadialGradient(x - s * .35, y - s * .35, 1, x, y, s);
+      g.addColorStop(0, n.p ? '#d9775e' : '#c3c7d0'); g.addColorStop(1, n.p ? '#b4472e' : '#8a90a0');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, s, 0, 7); ctx.fill();
+    });
+    // label
+    ctx.fillStyle = '#1e2638'; ctx.font = '600 22px "Cormorant Garamond", Georgia, serif';
+    const [sym, , , neu] = E[Z - 1];
+    ctx.fillText(sym, 24, 40);
+    ctx.font = '14px "Cormorant Garamond", Georgia, serif'; ctx.fillStyle = '#7d8191';
+    ctx.fillText(`${Z} p⁺   ${neu} n⁰   ${Z} e⁻`, 24, 62);
+  }
+  function frame(now) {
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; // 首帧 rAF 时间戳可能早于脚本时刻，钳制非负
+    if (!document.hidden) t += dt;
+    appear = motionQuery?.matches ? 1 : Math.min(1, appear + 0.03);
+    draw(motionQuery?.matches ? 0.35 : t);
+    requestAnimationFrame(frame);
+  }
+  document.addEventListener('visibilitychange', () => { last = performance.now(); });
+  addEventListener('resize', resize);
+  resize(); select(6); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

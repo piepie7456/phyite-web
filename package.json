@@ -1,0 +1,38 @@
+{
+  "name": "phyite-web",
+  "private": true,
+  "version": "0.2.0",
+  "description": "PhyitE · Physics is too Easy — 理科交互可视化主站 (phyite.cn)",
+  "keywords": [
+    "physics",
+    "education",
+    "visualization",
+    "interactive",
+    "canvas",
+    "vue3"
+  ],
+  "homepage": "https://phyite.cn",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/piepie7456/phyite-web.git"
+  },
+  "bugs": {
+    "url": "https://github.com/piepie7456/phyite-web/issues"
+  },
+  "workspaces": [
+    "client"
+  ],
+  "engines": {
+    "node": ">=18.17"
+  },
+  "scripts": {
+    "dev": "npm run dev -w client",
+    "check": "node scripts/check.mjs",
+    "prebuild": "node scripts/check.mjs",
+    "build": "npm run build -w client",
+    "serve": "node scripts/serve.mjs",
+    "serve:lan": "node scripts/serve.mjs --host=0.0.0.0",
+    "preview": "node scripts/serve.mjs"
+  }
+}

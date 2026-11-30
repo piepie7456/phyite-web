@@ -1,0 +1,21 @@
+{
+  "name": "PhyitE · Physics is too Easy",
+  "short_name": "PhyitE",
+  "description": "用交互式动画看懂数学、物理、化学与生物，覆盖初中、高中、大学。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4efe4",
+  "theme_color": "#f4efe4",
+  "categories": ["education", "science"],
+  "icons": [
+    {
+      "src": "/logo/phyite-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

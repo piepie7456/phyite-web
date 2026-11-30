@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>化学平衡的移动 · PhyitE</title>
+<style>
+  :root { --paper:#f4efe4; --card:#fbf8f1; --ink:#1e2638; --ink3:#7d8191; --c:#7a4f8c; --red:#b4472e; --blue:#2d5b8a; --gold:#b8913a; --green:#3e7e68; --rule:rgba(30,38,56,.15); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: grid; grid-template-columns: 1fr 300px; background: var(--paper); color: var(--ink);
+    font: 14px/1.6 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  canvas { width: 100%; height: 100%; display: block; }
+  .stage { position: relative; min-height: 0; }
+  aside { padding: 22px; border-left: 1px solid var(--rule); background: var(--card); overflow: auto; }
+  h2 { margin: 0 0 4px; font: 700 20px "Noto Serif SC", serif; }
+  .f { font: italic 20px "Cormorant Garamond", Georgia, serif; color: var(--c); margin-bottom: 12px; }
+  label { display: block; margin: 12px 0 4px; color: #4a5164; }
+  label b { float: right; font: 600 16px "Cormorant Garamond", Georgia, serif; color: var(--ink); }
+  input[type=range] { width: 100%; accent-color: var(--c); }
+  .row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  button { flex: 1; min-height: 34px; border: 1.5px solid var(--ink); border-radius: 99px; background: none; cursor: pointer; font: inherit; color: var(--ink); }
+  button.p { background: var(--ink); color: var(--paper); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .readout { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--rule); font: 16px "Cormorant Garamond", Georgia, serif; }
+  .readout div { display: flex; justify-content: space-between; }
+  .readout span:last-child { font-weight: 600; }
+  .shift { margin-top: 10px; padding: 6px 10px; border-radius: 8px; background: rgba(184,145,58,.14); color: #8a6a22; font-size: 13px; text-align: center; }
+  .hint { margin-top: 12px; font-size: 12px; color: var(--ink3); }
+  @media (max-width: 700px) { body { grid-template-columns: 1fr; grid-template-rows: 56vh auto; } aside { border-left: 0; border-top: 1px solid var(--rule); } }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="stage"><canvas id="cv" role="img" aria-label="化学平衡移动动画：左侧密闭腔室中 N₂、H₂ 与 NH₃ 分子的数量随反应进行而变化，右侧为三种物质浓度随时间的曲线，改变温度、体积或加入移走物质时曲线出现转折并移向新平衡">您的浏览器不支持 Canvas。腔室中的分子数量与右侧浓度曲线随外界条件改变而移动。</canvas></div>
+<aside>
+  <h2>化学平衡的移动</h2>
+  <div class="f">N₂ + 3H₂ ⇌ 2NH₃　ΔH &lt; 0</div>
+  <label for="sT">温度 T <b><span id="vT"></span> K</b></label><input id="sT" type="range" min="250" max="600" step="5" value="400" />
+  <label for="sV">容器体积 V <b><span id="vV"></span> L</b></label><input id="sV" type="range" min="0.5" max="3" step="0.1" value="1" />
+  <div class="row">
+    <button id="bN" type="button">充入 N₂</button>
+    <button id="bH" type="button">充入 H₂</button>
+    <button id="bA" type="button">移走 NH₃</button>
+  </div>
+  <div class="row"><button id="play" class="p" type="button" aria-pressed="true">暂停</button><button id="reset" type="button">重置</button></div>
+  <div class="shift" id="shift">—</div>
+  <div class="readout">
+    <div><span>[N₂]（蓝）</span><span id="rn"></span></div>
+    <div><span>[H₂]（红）</span><span id="rh"></span></div>
+    <div><span>[NH₃]（绿）</span><span id="ra"></span></div>
+    <div><span>K(T)</span><span id="rk"></span></div>
+    <div><span>浓度商 Q</span><span id="rq"></span></div>
+  </div>
+  <p class="hint">正反应放热：升温使 K 减小，平衡逆向（吸热方向）移动；压缩体积（各浓度同步增大）使平衡向气体分子数减少的一侧（NH₃）移动；充入反应物或移走生成物都会破坏 Q = K，随后自行恢复。动力学：正速率 v正 = k正[N₂][H₂]³，逆速率 v逆 = k逆[NH₃]²，k正/k逆 = K。教学演示对 K–T 关系做了压缩，数量级与真实合成氨不同。</p>
+</aside>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let W = 0, H = 0, dpr = 1, visible = !document.hidden;
+  let T = 400, V = 1;
+  // 浓度（mol/L），n 固定、浓度 = n/V
+  let n = { N2: 1.0, H2: 3.0, NH3: 0 };
+  let c = { N2: 1, H2: 3, NH3: 0 };
+  let running = !motionQuery?.matches;
+  let hist = [];        // {a,b,c} 三条曲线采样
+  let marks = [];       // {x, text} 事件标记
+  let markClock = 0;
+  const KOf = (t) => Math.pow(10, (400 - t) / 75); // 教学简化：K 随 T 升高而减小
+
+  function applyV(oldV) {
+    const f = oldV / V;
+    for (const k of ['N2', 'H2', 'NH3']) { n[k] /= f; c[k] = n[k] / V; }
+  }
+  function readParams() {
+    T = +$('sT').value; $('vT').textContent = T;
+    const oldV = V;
+    V = +$('sV').value; $('vV').textContent = V.toFixed(1);
+    if (Math.abs(oldV - V) > 1e-9) applyV(oldV);
+  }
+  function syncButtons() {
+    $('play').setAttribute('aria-pressed', String(running));
+    $('play').textContent = running ? '暂停' : '播放';
+  }
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = cv.getBoundingClientRect(); W = r.width; H = r.height;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function step(dt) {
+    const K = KOf(T), kr = 2.2, kf = K * kr;
+    const sub = Math.min(24, Math.max(1, Math.ceil(dt / 0.004)));
+    const h = dt / sub;
+    for (let i = 0; i < sub; i++) {
+      const rf = kf * c.N2 * c.H2 ** 3;
+      const rr = kr * c.NH3 ** 2;
+      const dN = (rr - rf), dH = 3 * (rr - rf), dA = 2 * (rf - rr);
+      c.N2 = Math.max(0, c.N2 + dN * h);
+      c.H2 = Math.max(0, c.H2 + dH * h);
+      c.NH3 = Math.max(0, c.NH3 + dA * h);
+      n.N2 = c.N2 * V; n.H2 = c.H2 * V; n.NH3 = c.NH3 * V;
+    }
+    markClock += dt;
+    hist.push({ a: c.N2, b: c.H2, d: c.NH3 });
+    if (hist.length > 1400) hist.shift();
+  }
+  function moleculeIcon(x, y, kind, col) {
+    // 双原子 / NH₃ 三球小图标
+    ctx.fillStyle = col;
+    if (kind === 'A') { // NH₃：一大两小
+      ctx.beginPath(); ctx.arc(x, y, 6.5, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(x - 5.5, y + 6, 3.6, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(x + 5.5, y + 6, 3.6, 0, 7); ctx.fill();
+    } else {
+      const off = kind === 'N' ? 5 : 3.8, r = kind === 'N' ? 5.6 : 3.8;
+      ctx.beginPath(); ctx.arc(x - off, y, r, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(x + off, y, r, 0, 7); ctx.fill();
+    }
+  }
+  function layout() {
+    const pad = 14, chW = Math.min(W * 0.4, 340);
+    const cham = { x: pad, y: pad, w: chW, h: H - pad * 2 };
+    const graph = { x: cham.x + cham.w + pad * 2, y: pad + 14, w: W - cham.x - cham.w - pad * 3, h: H - pad * 2 - 28 };
+    return { cham, graph };
+  }
+  function drawChamber(lo) {
+    const { cham } = lo;
+    ctx.fillStyle = 'rgba(251,248,241,.8)';
+    ctx.beginPath(); ctx.roundRect(cham.x, cham.y, cham.w, cham.h, 12); ctx.fill();
+    ctx.strokeStyle = 'rgba(30,38,56,.65)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(cham.x, cham.y, cham.w, cham.h, 12); ctx.stroke();
+    ctx.fillStyle = '#7d8191'; ctx.font = '12px "Noto Sans SC", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText(`V = ${V.toFixed(1)} L · T = ${T} K`, cham.x + cham.w / 2, cham.y + 8);
+    // 分子按浓度铺排（数量 = 浓度 × 12，封顶）
+    const kinds = [
+      { key: 'N2', col: 'rgba(45,91,138,.85)', per: 12 },
+      { key: 'H2', col: 'rgba(180,71,46,.85)', per: 12 },
+      { key: 'NH3', col: 'rgba(62,126,104,.9)', per: 12 },
+    ];
+    const cell = 26;
+    for (const kd of kinds) {
+      const count = Math.min(48, Math.round(c[kd.key] * kd.per));
+      for (let i = 0; i < count; i++) {
+        const col = i % 8, row = (i / 8) | 0;
+        const x = cham.x + 22 + col * cell, y = cham.y + 44 + row * cell + ((kd.key === 'H2') ? 9 : 0) + ((kd.key === 'NH3') ? 18 : 0);
+        moleculeIcon(x, y, kd.key[0] === 'N' && kd.key[1] === 'H' ? 'A' : kd.key[0], kd.col);
+      }
+    }
+    ctx.fillStyle = '#7d8191'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+    ctx.font = '12px "Noto Sans SC", sans-serif';
+    ctx.fillText('● N₂（蓝） ● H₂（红） ● NH₃（绿）', cham.x + 12, cham.y + cham.h - 8);
+  }
+  function drawGraph(lo) {
+    const { graph } = lo;
+    const gx = graph.x, gy = graph.y, gw = graph.w, gh = graph.h;
+    const cmax = Math.max(1.2, ...hist.map((p) => Math.max(p.a, p.b, p.d)));
+    ctx.fillStyle = 'rgba(251,248,241,.85)'; ctx.fillRect(gx, gy, gw, gh);
+    ctx.strokeStyle = 'rgba(30,38,56,.25)'; ctx.lineWidth = 1; ctx.strokeRect(gx, gy, gw, gh);
+    ctx.fillStyle = '#7d8191'; ctx.font = '12px "Noto Sans SC", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText('浓度 — 时间曲线', gx + gw / 2, gy - 3);
+    // y 轴刻度
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (const frac of [0.5, 1]) {
+      const v = cmax * frac;
+      ctx.fillText(v.toFixed(1), gx + gw + 14, gy + gh - frac * gh);
+      ctx.strokeStyle = 'rgba(30,38,56,.12)';
+      ctx.beginPath(); ctx.moveTo(gx, gy + gh - frac * gh); ctx.lineTo(gx + gw, gy + gh - frac * gh); ctx.stroke();
+    }
+    // 事件标记（虚线）：idx 是事件发生时的采样序号，随缓冲区滚动换算为图上位置
+    for (const m of marks) {
+      const i = m.idx - Math.max(0, hist.length - 1400);
+      if (i < 0) continue;
+      ctx.strokeStyle = 'rgba(184,145,58,.5)'; ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(gx + (i / 1399) * gw, gy); ctx.lineTo(gx + (i / 1399) * gw, gy + gh); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    // 三条曲线
+    const plot = (get, col) => {
+      ctx.strokeStyle = col; ctx.lineWidth = 2;
+      ctx.beginPath();
+      hist.forEach((p, i) => {
+        const px = gx + (i / 1399) * gw, py = gy + gh - Math.min(1, get(p) / cmax) * gh;
+        i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+      });
+      ctx.stroke();
+    };
+    plot((p) => p.a, '#2d5b8a'); plot((p) => p.b, '#b4472e'); plot((p) => p.d, '#3e7e68');
+  }
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(122,79,140,.06)'; ctx.lineWidth = 1;
+    ctx.beginPath(); for (let x = 0; x < W; x += 26) { ctx.moveTo(x, 0); ctx.lineTo(x, H); } ctx.stroke();
+    const lo = layout();
+    drawChamber(lo); drawGraph(lo);
+    const K = KOf(T);
+    const Q = c.NH3 ** 2 / Math.max(1e-9, c.N2 * c.H2 ** 3);
+    $('rn').textContent = c.N2.toFixed(3) + ' mol/L';
+    $('rh').textContent = c.H2.toFixed(3) + ' mol/L';
+    $('ra').textContent = c.NH3.toFixed(3) + ' mol/L';
+    $('rk').textContent = K >= 1 ? K.toFixed(2) : K.toFixed(3);
+    $('rq').textContent = Q.toFixed(3);
+    const ratio = Q / K;
+    const sh = $('shift');
+    if (Math.abs(Math.log10(Math.max(ratio, 1e-6))) < 0.06) {
+      sh.textContent = 'Q ≈ K：处于平衡状态';
+    } else if (ratio < 1) {
+      sh.textContent = `Q < K（${Q.toFixed(2)} < ${K.toFixed(2)}）：平衡正向移动，生成更多 NH₃`;
+    } else {
+      sh.textContent = `Q > K（${Q.toFixed(2)} > ${K.toFixed(2)}）：平衡逆向移动，NH₃ 分解`;
+    }
+  }
+  function mark(text) {
+    marks.push({ idx: hist.length, text });
+    if (marks.length > 6) marks.shift();
+  }
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; // 首帧 rAF 时间戳可能早于脚本时刻，钳制非负
+    if (visible) {
+      if (running) step(dt);
+      draw();
+    }
+    requestAnimationFrame(loop);
+  }
+  // 事件按钮
+  const pulse = (fn, text) => { fn(); mark(text); };
+  $('bN').onclick = () => pulse(() => { n.N2 += 0.5; c.N2 = n.N2 / V; }, '充入 N₂');
+  $('bH').onclick = () => pulse(() => { n.H2 += 1.5; c.H2 = n.H2 / V; }, '充入 H₂');
+  $('bA').onclick = () => pulse(() => { n.NH3 /= 2; c.NH3 = n.NH3 / V; }, '移走 NH₃');
+  $('sT').addEventListener('change', () => mark('改变温度'));
+  $('sV').addEventListener('change', () => mark('改变体积'));
+  $('sT').addEventListener('input', readParams);
+  $('sV').addEventListener('input', readParams);
+  $('play').onclick = () => { running = !running; syncButtons(); };
+  $('reset').onclick = () => {
+    n = { N2: 1.0, H2: 3.0, NH3: 0 }; V = +$('sV').value;
+    c = { N2: n.N2 / V, H2: n.H2 / V, NH3: 0 };
+    hist = []; marks = [];
+    hist.push({ a: c.N2, b: c.H2, d: c.NH3 }); // 记录初始状态，让曲线从起点画起
+  };
+  document.addEventListener('visibilitychange', () => { visible = !document.hidden; last = performance.now(); });
+  motionQuery?.addEventListener?.('change', (ev) => { if (ev.matches) { running = false; syncButtons(); } });
+  window.addEventListener('resize', resize);
+  readParams(); resize(); syncButtons();
+  hist.push({ a: c.N2, b: c.H2, d: c.NH3 });
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

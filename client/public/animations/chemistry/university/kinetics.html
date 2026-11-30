@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>反应速率与活化能 · PhyitE</title>
+<style>
+  :root { --paper:#f4efe4; --card:#fbf8f1; --ink:#1e2638; --ink3:#7d8191; --c:#7a4f8c; --red:#b4472e; --blue:#2d5b8a; --gold:#b8913a; --green:#3e7e68; --rule:rgba(30,38,56,.15); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: grid; grid-template-columns: 1fr 300px; background: var(--paper); color: var(--ink);
+    font: 14px/1.6 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  canvas { width: 100%; height: 100%; display: block; }
+  .stage { position: relative; min-height: 0; }
+  aside { padding: 22px; border-left: 1px solid var(--rule); background: var(--card); overflow: auto; }
+  h2 { margin: 0 0 4px; font: 700 20px "Noto Serif SC", serif; }
+  .f { font: italic 20px "Cormorant Garamond", Georgia, serif; color: var(--c); margin-bottom: 14px; }
+  label { display: block; margin: 14px 0 4px; color: #4a5164; }
+  label b { float: right; font: 600 16px "Cormorant Garamond", Georgia, serif; color: var(--ink); }
+  input[type=range] { width: 100%; accent-color: var(--c); }
+  .row { display: flex; gap: 8px; margin-top: 16px; }
+  button { flex: 1; min-height: 36px; border: 1.5px solid var(--ink); border-radius: 99px; background: none; cursor: pointer; font: inherit; color: var(--ink); }
+  button[aria-pressed=true] { background: var(--c); border-color: var(--c); color: var(--paper); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .readout { margin-top: 18px; padding-top: 12px; border-top: 1px dashed var(--rule); font: 16px "Cormorant Garamond", Georgia, serif; }
+  .readout div { display: flex; justify-content: space-between; }
+  .readout span:last-child { font-weight: 600; }
+  .hint { margin-top: 14px; font-size: 12px; color: var(--ink3); }
+  @media (max-width: 700px) { body { grid-template-columns: 1fr; grid-template-rows: 56vh auto; } aside { border-left: 0; border-top: 1px solid var(--rule); } }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="stage"><canvas id="cv" role="img" aria-label="麦克斯韦-玻尔兹曼分布动画：曲线为分子速率分布，升温后曲线右移变宽，活化能阈值线右侧的阴影面积代表能发生有效碰撞的分子比例；下方一条演示带上分子以采样到的速率运动">您的浏览器不支持 Canvas。升温使高速率分子比例增大，超过活化能阈值的分子才能发生有效碰撞。</canvas></div>
+<aside>
+  <h2>反应速率与活化能</h2>
+  <div class="f">k = A·e^(−Ea/RT)</div>
+  <label for="sT">温度 T <b><span id="vT"></span> K</b></label><input id="sT" type="range" min="200" max="900" step="5" value="300" />
+  <label for="sE">活化能 E<sub>a</sub> <b><span id="vE"></span> kJ/mol</b></label><input id="sE" type="range" min="10" max="120" step="1" value="50" />
+  <div class="row"><button id="cat" type="button" aria-pressed="false">加入催化剂</button><button id="reset" type="button">重置</button></div>
+  <div class="readout">
+    <div><span>最概然速率 v<sub>mp</sub></span><span id="rv"></span></div>
+    <div><span>阈值速率 v(E<sub>a</sub>)</span><span id="rvE"></span></div>
+    <div><span>有效碰撞分数</span><span id="rf"></span></div>
+    <div><span>相对速率 k/k₃₀₀</span><span id="rk"></span></div>
+    <div><span>气体</span><span>N₂（M = 28 g/mol）</span></div>
+  </div>
+  <p class="hint">分布为麦克斯韦–玻尔兹曼速率分布 f(v) ∝ v²·e^(−Mv²/2RT)：升温曲线峰右移、变宽，高速「尾巴」变厚。只有动能 ≥ E<sub>a</sub> 的碰撞才可能发生反应，图中金色阴影即这部分分子的比例——它随升温指数式增长，这正是温度对速率影响剧烈的原因（阿伦尼乌斯方程）。催化剂改变反应路径，等效降低 E<sub>a</sub>（此处理论上取 60%）。阴影比例为数值积分（800 格）；演示带上的分子速率按当前分布采样。</p>
+</aside>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let W = 0, H = 0, dpr = 1, visible = !document.hidden;
+  let T = 300, Ea = 50, cat = false;
+  const M = 0.028, Rg = 8.314, VMAX = 3200;
+  let mols = [], running = !motionQuery?.matches;
+
+  const vOf = (E) => Math.sqrt(2 * (E * 1000) / M);            // 能量 → 速率
+  const dist = (v, t) => {
+    const a = M / (2 * Rg * t);
+    return 4 * Math.PI * Math.pow(a / Math.PI, 1.5) * v * v * Math.exp(-a * v * v);
+  };
+  function readParams() {
+    T = +$('sT').value; Ea = +$('sE').value;
+    $('vT').textContent = T; $('vE').textContent = Ea;
+  }
+  function seed() {
+    // 按当前分布拒绝采样 14 个分子速率
+    mols = [];
+    let fmax = 0;
+    for (let v = 0; v < VMAX; v += 8) fmax = Math.max(fmax, dist(v, T));
+    let guard = 0;
+    while (mols.length < 14 && guard++ < 5000) {
+      const v = Math.random() * VMAX;
+      if (dist(v, T) > Math.random() * fmax) mols.push({ v, x: Math.random() * 0.9 + 0.05, phase: Math.random() * 7 });
+    }
+  }
+  function syncButtons() {
+    $('cat').setAttribute('aria-pressed', String(cat));
+  }
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = cv.getBoundingClientRect(); W = r.width; H = r.height;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function layout() {
+    const pad = 16;
+    const plot = { x: pad + 34, y: pad + 10, w: W - pad * 2 - 34 - 10, h: (H - pad * 2) * 0.62 };
+    const strip = { x: pad, y: plot.y + plot.h + 26, w: W - pad * 2, h: H - (plot.y + plot.h + 26) - pad };
+    return { plot, strip };
+  }
+  function fracAbove(vEa, t) {
+    const n = 800, dv = (VMAX - vEa) / n;
+    let s = 0, norm = 0;
+    for (let i = 0; i <= n; i++) { s += dist(vEa + i * dv, t); norm += dist(i * VMAX / n, t); }
+    return s / (norm * 2);
+  }
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(122,79,140,.06)'; ctx.lineWidth = 1;
+    ctx.beginPath(); for (let x = 0; x < W; x += 26) { ctx.moveTo(x, 0); ctx.lineTo(x, H); } ctx.stroke();
+    const { plot, strip } = layout();
+    const X = (v) => plot.x + (v / VMAX) * plot.w;
+    const EaEff = cat ? Ea * 0.6 : Ea;
+    const vEa = vOf(EaEff);
+    // 曲线
+    let fmax = 0;
+    for (let v = 0; v < VMAX; v += 4) fmax = Math.max(fmax, dist(v, T));
+    const Y = (f) => plot.y + plot.h - (f / fmax) * plot.h * 0.94;
+    // 超过 vEa 的阴影
+    ctx.beginPath();
+    ctx.moveTo(X(vEa), Y(0));
+    for (let v = vEa; v <= VMAX; v += 6) ctx.lineTo(X(v), Y(dist(v, T)));
+    ctx.lineTo(X(VMAX), Y(0)); ctx.closePath();
+    ctx.fillStyle = 'rgba(184,145,58,.4)'; ctx.fill();
+    // 参考温度 300K 曲线（虚线）
+    ctx.strokeStyle = 'rgba(30,38,56,.35)'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    for (let v = 0; v <= VMAX; v += 6) { const py = Y(dist(v, 300)); v ? ctx.lineTo(X(v), py) : ctx.moveTo(X(v), py); }
+    ctx.stroke(); ctx.setLineDash([]);
+    // 当前温度曲线
+    ctx.strokeStyle = '#7a4f8c'; ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    for (let v = 0; v <= VMAX; v += 6) { const py = Y(dist(v, T)); v ? ctx.lineTo(X(v), py) : ctx.moveTo(X(v), py); }
+    ctx.stroke();
+    // 阈值线
+    ctx.strokeStyle = '#b8913a'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(X(vEa), plot.y - 2); ctx.lineTo(X(vEa), plot.y + plot.h); ctx.stroke();
+    ctx.fillStyle = '#8a6a22'; ctx.font = '13px "Noto Sans SC", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText('Ea 阈值', X(vEa) + 6, plot.y + 4);
+    ctx.fillStyle = '#7d8191'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText('300 K 参考（虚线）', X(1500), plot.y + plot.h - 18);
+    // 坐标轴
+    ctx.strokeStyle = 'rgba(30,38,56,.6)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(plot.x, plot.y + plot.h); ctx.lineTo(plot.x + plot.w, plot.y + plot.h);
+    ctx.moveTo(plot.x, plot.y); ctx.lineTo(plot.x, plot.y + plot.h); ctx.stroke();
+    ctx.fillStyle = '#7d8191'; ctx.font = 'italic 13px "Cormorant Garamond", serif';
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    ctx.fillText('f(v)', plot.x - 8, plot.y + 8);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillText('v / (m·s⁻¹)', plot.x + plot.w / 2, plot.y + plot.h + 6);
+    // 演示带
+    ctx.fillStyle = 'rgba(251,248,241,.8)';
+    ctx.beginPath(); ctx.roundRect(strip.x, strip.y, strip.w, strip.h, 10); ctx.fill();
+    ctx.strokeStyle = 'rgba(30,38,56,.3)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.roundRect(strip.x, strip.y, strip.w, strip.h, 10); ctx.stroke();
+    ctx.fillStyle = '#7d8191'; ctx.font = '12px "Noto Sans SC", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText('分子演示带（速率按当前分布采样，阈值右侧分子高亮）', strip.x + 12, strip.y + 6);
+    const cy2 = strip.y + strip.h / 2 + 8;
+    for (const m of mols) {
+      const px = strip.x + m.x * strip.w;
+      const hot = m.v >= vEa;
+      ctx.fillStyle = hot ? 'rgba(180,71,46,.9)' : 'rgba(122,79,140,.65)';
+      ctx.beginPath(); ctx.arc(px, cy2, hot ? 6.5 : 5, 0, 7); ctx.fill();
+    }
+    // 阈值在带上的位置
+    if (vEa < VMAX) {
+      const px = strip.x + (vEa / VMAX) * strip.w;
+      ctx.strokeStyle = 'rgba(184,145,58,.7)'; ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(px, strip.y + 4); ctx.lineTo(px, strip.y + strip.h - 4); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    // 读数
+    $('rv').textContent = Math.sqrt(2 * Rg * T / M).toFixed(0) + ' m/s';
+    $('rvE').textContent = vEa.toFixed(0) + ' m/s';
+    const frac = fracAbove(vEa, T);
+    $('rf').textContent = (frac * 100).toPrecision(2) + ' %';
+    const rel = Math.exp(-EaEff * 1000 / Rg * (1 / T - 1 / 300));
+    $('rk').textContent = rel >= 0.01 ? rel.toFixed(rel < 1 ? 3 : 1) + ' ×' : rel.toExponential(1) + ' ×';
+  }
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; // 首帧 rAF 时间戳可能早于脚本时刻，钳制非负
+    if (visible) {
+      if (running) {
+        // 分子在演示带上按各自速率运动并反弹
+        for (const m of mols) {
+          m.x += (m.v / VMAX) * dt * 1.6 * (Math.sin(m.phase + m.x * 9) >= 0 ? 1 : -1);
+          if (m.x < 0.02) m.x = 0.02; if (m.x > 0.98) m.x = 0.98;
+        }
+      }
+      draw();
+    }
+    requestAnimationFrame(loop);
+  }
+  let seedClock = 0;
+  setInterval(() => { if (visible && running) { seedClock++; if (seedClock % 12 === 0) seed(); } }, 500);
+  $('sT').addEventListener('input', () => { readParams(); seed(); });
+  $('sE').addEventListener('input', readParams);
+  $('cat').onclick = () => { cat = !cat; syncButtons(); };
+  $('reset').onclick = () => {
+    $('sT').value = 300; $('sE').value = 50; cat = false;
+    readParams(); seed(); syncButtons();
+  };
+  document.addEventListener('visibilitychange', () => { visible = !document.hidden; last = performance.now(); });
+  motionQuery?.addEventListener?.('change', (ev) => { if (ev.matches) { running = false; } });
+  window.addEventListener('resize', () => { resize(); });
+  readParams(); seed(); syncButtons(); resize(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

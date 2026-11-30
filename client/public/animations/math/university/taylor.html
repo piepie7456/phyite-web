@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>泰勒级数逼近 · PhyitE</title>
+<style>
+  :root { --paper:#f4efe4; --card:#fbf8f1; --ink:#1e2638; --ink3:#7d8191; --c:#b4472e; --red:#b4472e; --blue:#2d5b8a; --gold:#b8913a; --green:#3e7e68; --rule:rgba(30,38,56,.15); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: grid; grid-template-columns: 1fr 300px; background: var(--paper); color: var(--ink);
+    font: 14px/1.6 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+  .stage { position: relative; min-height: 0; }
+  aside { padding: 20px 22px; border-left: 1px solid var(--rule); background: var(--card); overflow: auto; }
+  h2 { margin: 0 0 4px; font: 700 20px "Noto Serif SC", serif; }
+  .f { font: italic 18px "Cormorant Garamond", Georgia, serif; color: var(--c); margin-bottom: 12px; }
+  .fns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .fns button { height: 32px; font: 600 15px "Cormorant Garamond", Georgia, serif; border-radius: 8px; }
+  .fns button[aria-pressed=true] { background: var(--c); border-color: var(--c); color: var(--paper); }
+  label { display: block; margin: 14px 0 2px; color: #4a5164; }
+  label b { float: right; font: 600 16px "Cormorant Garamond", Georgia, serif; color: var(--ink); }
+  input[type=range] { width: 100%; accent-color: var(--c); }
+  .row { display: flex; gap: 8px; margin-top: 16px; }
+  button { flex: 1; height: 36px; border: 1.5px solid var(--ink); border-radius: 99px; background: none; cursor: pointer; font: inherit; color: var(--ink); }
+  button.p { background: var(--ink); color: var(--paper); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .expr { margin-top: 16px; padding: 8px 10px; background: var(--paper); border: 1px solid var(--rule); font: 15px/1.5 "Cormorant Garamond", Georgia, serif; word-break: break-all; }
+  .readout { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--rule); font: 16px "Cormorant Garamond", Georgia, serif; }
+  .readout div { display: flex; justify-content: space-between; gap: 8px; }
+  .readout span:last-child { font-weight: 600; text-align: right; }
+  .ok { color: var(--green); } .bad { color: var(--red); }
+  .hint { margin-top: 14px; font-size: 12px; color: var(--ink3); }
+  @media (max-width: 700px) { body { grid-template-columns: 1fr; grid-template-rows: 54vh auto; } aside { border-left: 0; border-top: 1px solid var(--rule); } }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="stage"><canvas id="cv" role="img" aria-label="泰勒级数逼近图：黑色曲线为原函数，红色曲线为 n 阶泰勒多项式，可拖动展开点 x₀ 与观察点">您的浏览器不支持 Canvas。</canvas></div>
+<aside>
+  <h2>泰勒级数逼近</h2>
+  <div class="f">f(x) ≈ Σ f⁽ᵏ⁾(x₀)/k! · (x − x₀)ᵏ</div>
+  <div class="fns" id="fns" role="group" aria-label="选择函数"></div>
+  <label for="n">阶数 n <b><span id="vn"></span></b></label><input id="n" type="range" min="0" max="15" step="1" value="3" />
+  <label for="x0">展开点 x₀ <b><span id="vx0"></span></b></label><input id="x0" type="range" min="-3" max="3" step="0.1" value="0" />
+  <label for="xp">观察点 x <b><span id="vxp"></span></b></label><input id="xp" type="range" min="-5" max="5" step="0.05" value="2" />
+  <div class="row"><button id="play" class="p" type="button" aria-pressed="true">暂停加项</button><button id="reset" type="button">重置</button></div>
+  <div class="expr" id="expr" aria-live="polite"></div>
+  <div class="readout">
+    <div><span>f(x)</span><span id="rf"></span></div>
+    <div><span>Pₙ(x)</span><span id="rp"></span></div>
+    <div><span>误差 |f − Pₙ|</span><span id="re"></span></div>
+    <div><span>收敛半径 R</span><span id="rr"></span></div>
+    <div><span>收敛区间</span><span id="ri"></span></div>
+    <div><span>观察点状态</span><span id="rs"></span></div>
+  </div>
+  <p class="hint">数值方法：系数由解析导数公式给出（无数值微分），多项式用 Horner 法求值，n ≤ 15，双精度浮点。绿色带为收敛区间；ln(1+x) 与 1/(1−x) 的收敛半径有限，区间外阶数越高偏差越大。点端点处（如 x = 1）的收敛性不在此讨论。拖动画面中的金色三角（x₀）或蓝色圆点（观察点）可直接调整。</p>
+</aside>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+  const sup = (k) => String(k).split('').map((d) => SUP[+d]).join('');
+  const fmt = (v, p = 3) => (Number.isFinite(v) ? String(parseFloat(v.toPrecision(p))).replace('-', '−') : '—');
+  const fmtErr = (v) => (!Number.isFinite(v) ? '—' : v !== 0 && v < 1e-3 ? v.toExponential(2) : v.toFixed(4));
+  // 各函数：系数 c_k = f^(k)(x0)/k!（解析式）、视窗、x0 范围、收敛区间
+  const FN = {
+    sin: { name: 'sin x', f: Math.sin, view: [-7, 7, -3, 3], x0r: [-3, 3], xp: 2,
+      coef(a, n) { const s = Math.sin(a), c = Math.cos(a), d = [s, c, -s, -c], o = []; let fk = 1; for (let k = 0; k <= n; k++) { if (k) fk *= k; o.push(d[k % 4] / fk); } return o; },
+      conv: () => ({ R: Infinity, lo: -Infinity, hi: Infinity }) },
+    cos: { name: 'cos x', f: Math.cos, view: [-7, 7, -3, 3], x0r: [-3, 3], xp: 2,
+      coef(a, n) { const s = Math.sin(a), c = Math.cos(a), d = [c, -s, -c, s], o = []; let fk = 1; for (let k = 0; k <= n; k++) { if (k) fk *= k; o.push(d[k % 4] / fk); } return o; },
+      conv: () => ({ R: Infinity, lo: -Infinity, hi: Infinity }) },
+    exp: { name: 'eˣ', f: Math.exp, view: [-5, 5, -2, 9], x0r: [-3, 3], xp: 1.5,
+      coef(a, n) { const o = []; let fk = 1; for (let k = 0; k <= n; k++) { if (k) fk *= k; o.push(Math.exp(a) / fk); } return o; },
+      conv: () => ({ R: Infinity, lo: -Infinity, hi: Infinity }) },
+    ln: { name: 'ln(1+x)', f: (x) => (x > -1 ? Math.log(1 + x) : NaN), view: [-2, 6, -4, 4], x0r: [-0.9, 3], xp: 0.6,
+      coef(a, n) { const o = [Math.log(1 + a)]; for (let k = 1; k <= n; k++) o.push((k % 2 ? 1 : -1) / (k * Math.pow(1 + a, k))); return o; },
+      conv: (a) => ({ R: 1 + a, lo: -1, hi: 1 + 2 * a }), brk: (p, x) => p <= -1 !== x <= -1 },
+    geo: { name: '1/(1−x)', f: (x) => 1 / (1 - x), view: [-4, 4, -5, 5], x0r: [-3, 0.9], xp: -0.5,
+      coef(a, n) { const o = []; for (let k = 0; k <= n; k++) o.push(1 / Math.pow(1 - a, k + 1)); return o; },
+      conv: (a) => ({ R: 1 - a, lo: 2 * a - 1, hi: 1 }), brk: (p, x) => p < 1 !== x < 1 },
+  };
+  const KEYS = Object.keys(FN);
+  let key = 'sin', n = 3, x0 = 0, xp = 2, running = !motionQuery?.matches, visible = !document.hidden;
+  let W = 0, H = 0, dpr = 1, drag = null, timer = 0, last = performance.now();
+  const M = { l: 14, r: 14, t: 14, b: 34 };
+
+  const horner = (c, t) => { let s = 0; for (let k = c.length - 1; k >= 0; k--) s = s * t + c[k]; return s; };
+  const view = () => FN[key].view;
+  const X = (x) => M.l + (x - view()[0]) / (view()[1] - view()[0]) * (W - M.l - M.r);
+  const Y = (y) => M.t + (view()[3] - y) / (view()[3] - view()[2]) * (H - M.t - M.b);
+  const invX = (px) => view()[0] + (px - M.l) / (W - M.l - M.r) * (view()[1] - view()[0]);
+
+  function buildButtons() {
+    $('fns').innerHTML = '';
+    KEYS.forEach((k) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = FN[k].name; b.dataset.k = k;
+      b.onclick = () => { key = k; defaults(); };
+      $('fns').appendChild(b);
+    });
+  }
+  function defaults() {
+    const F = FN[key];
+    n = 3; x0 = 0; xp = F.xp; timer = 0;
+    const s = $('x0'); s.min = F.x0r[0]; s.max = F.x0r[1];
+    const p = $('xp'); p.min = F.view[0] + 0.1; p.max = F.view[1] - 0.1;
+    syncInputs(); update();
+  }
+  function syncInputs() { $('n').value = n; $('x0').value = x0; $('xp').value = xp; }
+  function syncPlay() { $('play').textContent = running ? '暂停加项' : '自动加项'; $('play').setAttribute('aria-pressed', String(running)); }
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = cv.getBoundingClientRect(); W = r.width; H = r.height;
+    cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function exprText(c) {
+    const v = x0 === 0 ? 'x' : '(x ' + (x0 > 0 ? '−' : '+') + ' ' + fmt(Math.abs(x0), 2) + ')';
+    let out = '', shown = 0, more = false;
+    for (let k = 0; k < c.length; k++) {
+      if (Math.abs(c[k]) < 1e-12) continue;
+      if (shown >= 4) { more = true; break; }
+      const m = Math.abs(c[k]), neg = c[k] < 0;
+      const coef = k > 0 && Math.abs(m - 1) < 5e-4 ? '' : fmt(m);
+      const term = k === 0 ? fmt(m) : coef + v + (k > 1 ? sup(k) : '');
+      out += shown === 0 ? (neg ? '−' : '') + term : (neg ? ' − ' : ' + ') + term; shown++;
+    }
+    return 'P' + sub(n) + '(x) = ' + (out || '0') + (more ? ' + …' : '');
+  }
+  function update() {
+    const F = FN[key], c = F.coef(x0, n), cv_ = F.conv(x0);
+    $('vn').textContent = n; $('vx0').textContent = x0.toFixed(1); $('vxp').textContent = xp.toFixed(2);
+    document.querySelectorAll('#fns button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === key)));
+    $('expr').textContent = exprText(c);
+    const fv = F.f(xp), pv = horner(c, xp - x0), err = Math.abs(fv - pv);
+    $('rf').textContent = fmt(fv, 5); $('rp').textContent = fmt(pv, 5); $('re').textContent = fmtErr(err);
+    $('rr').textContent = Number.isFinite(cv_.R) ? fmt(cv_.R, 3) : '∞';
+    $('ri').textContent = Number.isFinite(cv_.R) ? '(' + fmt(cv_.lo, 3) + ', ' + fmt(cv_.hi, 3) + ')' : '(−∞, +∞)';
+    const inside = xp > cv_.lo && xp < cv_.hi;
+    $('rs').textContent = inside ? '在收敛区间内' : '在收敛区间外'; $('rs').className = inside ? 'ok' : 'bad';
+  }
+  function sub(k) { return String(k).split('').map((d) => '₀₁₂₃₄₅₆₇₈₉'[+d]).join(''); }
+
+  function curve(fn, brk, color, lw, dash) {
+    const [x1, x2, y1, y2] = view(), steps = Math.max(120, Math.floor(W));
+    ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.setLineDash(dash || []); ctx.beginPath();
+    let pen = false, px = 0;
+    for (let i = 0; i <= steps; i++) {
+      const x = x1 + (x2 - x1) * i / steps, y = fn(x);
+      const ok = Number.isFinite(y) && Math.abs(y) <= 1e4, cut = brk && i && brk(px, x);
+      if (!ok) pen = false;
+      else { (pen && !cut) ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)); pen = true; }
+      px = x;
+    }
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+  function draw() {
+    const F = FN[key], c = F.coef(x0, n), cvg = F.conv(x0), [x1, x2, y1, y2] = view();
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(180,71,46,.07)'; ctx.lineWidth = 1;
+    ctx.beginPath(); for (let x = 0; x < W; x += 24) { ctx.moveTo(x, 0); ctx.lineTo(x, H); } ctx.stroke();
+    ctx.beginPath(); for (let y = 0; y < H; y += 24) { ctx.moveTo(0, y); ctx.lineTo(W, y); } ctx.stroke();
+    ctx.save(); ctx.beginPath(); ctx.rect(M.l, M.t, W - M.l - M.r, H - M.t - M.b); ctx.clip();
+    // 收敛区间
+    const lo = Math.max(cvg.lo, x1), hi = Math.min(cvg.hi, x2);
+    ctx.fillStyle = 'rgba(62,126,104,.12)'; ctx.fillRect(X(lo), M.t, X(hi) - X(lo), H - M.t - M.b);
+    // 坐标轴
+    const ay = Y(Math.min(Math.max(0, y1), y2)), ax = X(Math.min(Math.max(0, x1), x2));
+    ctx.strokeStyle = 'rgba(30,38,56,.55)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(M.l, ay); ctx.lineTo(W - M.r, ay); ctx.moveTo(ax, M.t); ctx.lineTo(ax, H - M.b); ctx.stroke();
+    ctx.fillStyle = '#7d8191'; ctx.font = '13px "Cormorant Garamond", Georgia, serif'; ctx.textAlign = 'center';
+    for (let x = Math.ceil(x1); x <= x2; x++) if (x) { ctx.beginPath(); ctx.moveTo(X(x), ay - 3); ctx.lineTo(X(x), ay + 3); ctx.stroke(); ctx.fillText(String(x).replace('-', '−'), X(x), ay + 15); }
+    ctx.textAlign = 'right';
+    for (let y = Math.ceil(y1); y <= y2; y++) if (y) ctx.fillText(String(y).replace('-', '−'), ax - 6, Y(y) + 4);
+    // 收敛边界线
+    ctx.setLineDash([4, 5]); ctx.strokeStyle = 'rgba(62,126,104,.8)'; ctx.lineWidth = 1.2;
+    [cvg.lo, cvg.hi].forEach((b) => { if (Number.isFinite(b) && b > x1 && b < x2) { ctx.beginPath(); ctx.moveTo(X(b), M.t); ctx.lineTo(X(b), H - M.b); ctx.stroke(); } });
+    ctx.setLineDash([]);
+    // 曲线
+    curve(F.f, F.brk, '#1e2638', 2.2);
+    curve((x) => horner(c, x - x0), null, '#b4472e', 2);
+    // 观察点
+    const fv = F.f(xp), pv = horner(c, xp - x0);
+    ctx.strokeStyle = 'rgba(45,91,138,.6)'; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(X(xp), M.t); ctx.lineTo(X(xp), H - M.b); ctx.stroke(); ctx.setLineDash([]);
+    if (Number.isFinite(fv) && Math.abs(fv) < 1e3) {
+      ctx.strokeStyle = '#2d5b8a'; ctx.lineWidth = 2;
+      if (Number.isFinite(pv) && Math.abs(pv) < 1e6) { ctx.beginPath(); ctx.moveTo(X(xp), Y(fv)); ctx.lineTo(X(xp), Y(pv)); ctx.stroke(); ctx.fillStyle = '#b4472e'; ctx.beginPath(); ctx.arc(X(xp), Y(pv), 4, 0, 7); ctx.fill(); }
+      ctx.fillStyle = '#2d5b8a'; ctx.beginPath(); ctx.arc(X(xp), Y(fv), 6, 0, 7); ctx.fill();
+    }
+    // 展开点 x0
+    const f0 = F.f(x0);
+    ctx.fillStyle = '#b8913a'; ctx.beginPath(); ctx.arc(X(x0), Y(f0), 4.5, 0, 7); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#b8913a'; ctx.beginPath(); const bx = X(x0), by = H - M.b;
+    ctx.moveTo(bx, by + 1); ctx.lineTo(bx - 8, by + 14); ctx.lineTo(bx + 8, by + 14); ctx.closePath(); ctx.fill();
+    ctx.font = 'italic 15px "Cormorant Garamond", Georgia, serif'; ctx.textAlign = 'left';
+    ctx.fillStyle = '#1e2638'; ctx.fillText('f(x) = ' + F.name, M.l + 6, M.t + 16);
+    ctx.fillStyle = '#b4472e'; ctx.fillText('Pₙ(x)，n = ' + n, M.l + 6, M.t + 34);
+    ctx.fillStyle = '#3e7e68'; ctx.fillText(Number.isFinite(cvg.R) ? '收敛区间 |x − x₀| < ' + fmt(cvg.R, 3) : '处处收敛 (R = ∞)', M.l + 6, M.t + 52);
+    ctx.fillStyle = '#b8913a'; ctx.textAlign = 'center'; ctx.fillText('x₀', bx, H - 4);
+    ctx.fillStyle = '#2d5b8a'; ctx.fillText('x', X(xp), H - 4);
+  }
+  function loop(now) {
+    if (!visible) { last = now; requestAnimationFrame(loop); return; }
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (running && !drag) {
+      timer += dt;
+      const wait = n >= 15 ? 1.8 : 0.9;
+      if (timer > wait) { timer = 0; n = n >= 15 ? 0 : n + 1; $('n').value = n; update(); }
+    }
+    draw(); requestAnimationFrame(loop);
+  }
+  function pos(e) { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  cv.addEventListener('pointerdown', (e) => {
+    const p = pos(e), dx0 = Math.abs(p.x - X(x0)), dxp = Math.abs(p.x - X(xp));
+    if (Math.min(dx0, dxp) > 24) return;
+    drag = dxp <= dx0 ? 'xp' : 'x0'; cv.setPointerCapture(e.pointerId);
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const F = FN[key], x = invX(pos(e).x);
+    if (drag === 'xp') xp = Math.min(F.view[1] - 0.1, Math.max(F.view[0] + 0.1, Math.round(x * 20) / 20));
+    else x0 = Math.min(F.x0r[1], Math.max(F.x0r[0], Math.round(x * 10) / 10));
+    syncInputs(); update();
+  });
+  const end = () => { drag = null; };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  $('n').addEventListener('input', () => { n = +$('n').value; timer = 0; update(); });
+  $('x0').addEventListener('input', () => { x0 = +$('x0').value; update(); });
+  $('xp').addEventListener('input', () => { xp = +$('xp').value; update(); });
+  $('play').onclick = () => { running = !running; timer = 0; syncPlay(); };
+  $('reset').onclick = () => defaults();
+  document.addEventListener('visibilitychange', () => { visible = !document.hidden; last = performance.now(); });
+  motionQuery?.addEventListener?.('change', (e) => { if (e.matches) { running = false; syncPlay(); } });
+  window.addEventListener('resize', resize);
+  buildButtons(); resize(); defaults(); syncPlay(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

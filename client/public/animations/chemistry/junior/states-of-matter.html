@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>物质的三态 · PhyitE</title>
+<style>
+  :root { --paper:#f4efe4; --card:#fbf8f1; --ink:#1e2638; --ink3:#7d8191; --c:#7a4f8c; --red:#b4472e; --blue:#2d5b8a; --gold:#b8913a; --green:#3e7e68; --rule:rgba(30,38,56,.15); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: grid; grid-template-columns: 1fr 300px; background: var(--paper); color: var(--ink);
+    font: 14px/1.6 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+  .stage { position: relative; min-height: 0; }
+  aside { padding: 22px; border-left: 1px solid var(--rule); background: var(--card); overflow: auto; }
+  h2 { margin: 0 0 4px; font: 700 20px "Noto Serif SC", serif; }
+  .f { font: italic 20px "Cormorant Garamond", Georgia, serif; color: var(--c); margin-bottom: 14px; }
+  label { display: block; margin: 14px 0 4px; color: #4a5164; }
+  label b { float: right; font: 600 16px "Cormorant Garamond", Georgia, serif; color: var(--ink); }
+  input[type=range] { width: 100%; accent-color: var(--c); }
+  .row { display: flex; gap: 8px; margin-top: 16px; }
+  button { flex: 1; min-height: 36px; border: 1.5px solid var(--ink); border-radius: 99px; background: none; cursor: pointer; font: inherit; color: var(--ink); }
+  button.p { background: var(--ink); color: var(--paper); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .state { margin-top: 16px; padding: 8px 12px; border-radius: 8px; text-align: center; font: 700 17px "Noto Serif SC", serif; }
+  .s-solid { background: rgba(45,91,138,.14); color: #2d5b8a; }
+  .s-liquid { background: rgba(122,79,140,.14); color: #7a4f8c; }
+  .s-gas { background: rgba(180,71,46,.13); color: #b4472e; }
+  .readout { margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--rule); font: 16px "Cormorant Garamond", Georgia, serif; }
+  .readout div { display: flex; justify-content: space-between; }
+  .readout span:last-child { font-weight: 600; }
+  .hint { margin-top: 14px; font-size: 12px; color: var(--ink3); }
+  @media (max-width: 700px) { body { grid-template-columns: 1fr; grid-template-rows: 56vh auto; } aside { border-left: 0; border-top: 1px solid var(--rule); } }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="stage"><canvas id="cv" role="img" aria-label="物质三态粒子模拟：低温下分子在晶格位置附近振动（固态），升温后脱离晶格但仍聚集在底部滑动（液态），超过沸点后充满整个容器自由飞行（气态）；左侧为温度计">您的浏览器不支持 Canvas。分子随温度从晶格振动、聚集滑动到充满容器自由运动。</canvas></div>
+<aside>
+  <h2>物质的三态</h2>
+  <div class="f">solid · liquid · gas</div>
+  <label for="st">温度 T <b><span id="vt"></span> °C</b></label><input id="st" type="range" min="-50" max="250" step="1" value="25" />
+  <div class="row"><button id="play" class="p" type="button" aria-pressed="true">暂停</button><button id="reset" type="button">重置</button></div>
+  <div class="state s-liquid" id="state">液态</div>
+  <div class="readout">
+    <div><span>分子平均速率</span><span id="rv"></span></div>
+    <div><span>熔点 / 沸点（水）</span><span>0 °C / 100 °C</span></div>
+    <div><span>分子数</span><span>64（固定）</span></div>
+  </div>
+  <p class="hint">模型说明：每个分子受「回到晶格的弹簧力 + 分子间排斥 + 重力 + 随机热运动」作用，弹簧刚度随温度在熔点附近连续减弱、热运动随温度增强，因此三态转变是连续演化的示意，不是真实的相变模拟。连线表示固态时的晶格键（示意）。以水为例：0 °C 以下固态，0–100 °C 液态，100 °C 以上气态。</p>
+</aside>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let W = 0, H = 0, dpr = 1, visible = !document.hidden;
+  let T = 25, running = !motionQuery?.matches;
+  const N = 64, COLS = 8;
+  const parts = []; // {x,y,vx,vy,hx,hy}
+  let box = { x: 0, y: 0, w: 0, h: 0 };
+  const R = 7.5;    // 分子半径（像素）
+
+  function readParams() {
+    T = +$('st').value;
+    $('vt').textContent = T;
+  }
+  function syncButtons() {
+    $('play').setAttribute('aria-pressed', String(running));
+    $('play').textContent = running ? '暂停' : '播放';
+  }
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = cv.getBoundingClientRect(); W = r.width; H = r.height;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    box = { x: 56, y: 18, w: W - 70, h: H - 36 };
+  }
+  // 晶格：8 列铺在箱底；行距略大于直径
+  function buildLattice() {
+    const dx = (box.w - 40) / (COLS - 1), rows = N / COLS;
+    const dy = Math.min(dx, (box.h * 0.4) / (rows - 1));
+    const x0 = box.x + 20 + (box.w - 40 - dx * (COLS - 1)) / 2, y0 = box.y + box.h - 24 - dy * (rows - 1);
+    for (let i = 0; i < N; i++) {
+      const cx = i % COLS, cy = (i / COLS) | 0;
+      parts[i].hx = x0 + cx * dx; parts[i].hy = y0 + cy * dy;
+    }
+  }
+  function init() {
+    parts.length = 0;
+    for (let i = 0; i < N; i++) parts.push({ x: 0, y: 0, vx: 0, vy: 0, hx: 0, hy: 0 });
+    resize(); buildLattice();
+    for (const p of parts) { p.x = p.hx; p.y = p.hy; p.vx = 0; p.vy = 0; }
+  }
+  // 温度 → 行为参数：刚度在熔点附近连续坍塌，热运动随温度增强
+  const solid = () => 1 / (1 + Math.exp((T - 2) / 9));      // 0..1，低温≈1
+  const gasness = () => 1 / (1 + Math.exp((100 - T) / 14)); // 0..1，高温≈1
+  function step(dt) {
+    const s = solid(), g = gasness();
+    const kSpring = 130 * s;
+    const kick = (14 + 110 * Math.sqrt(Math.max(0, T + 60) / 310)) * (0.35 + 0.65 * g);
+    const grav = 210 * (0.25 + 0.4 * (1 - g));               // 气态时重力感减弱
+    const damp = 2.6 - 1.1 * g;
+    const r0 = R * 2.05, r0sq = r0 * r0;
+    const sub = 2, h = dt / sub;
+    for (let s2 = 0; s2 < sub; s2++) {
+      // 分子间排斥（O(N²)，N=64 可接受）
+      for (let i = 0; i < N; i++) {
+        const a = parts[i];
+        for (let j = i + 1; j < N; j++) {
+          const b2 = parts[j];
+          let ddx = b2.x - a.x, ddy = b2.y - a.y;
+          let d2 = ddx * ddx + ddy * ddy;
+          if (d2 > r0sq || d2 < 1e-6) continue;
+          const dd = Math.sqrt(d2), f = (r0 - dd) / r0 * 900;
+          ddx /= dd; ddy /= dd;
+          a.vx -= ddx * f * h; a.vy -= ddy * f * h;
+          b2.vx += ddx * f * h; b2.vy += ddy * f * h;
+        }
+      }
+      for (const p of parts) {
+        // 弹簧回晶格（固态主导）
+        p.vx += (p.hx - p.x) * kSpring * h;
+        p.vy += (p.hy - p.y) * kSpring * h;
+        p.vy += grav * h;
+        // 随机热运动
+        p.vx += (Math.random() * 2 - 1) * kick * Math.sqrt(h);
+        p.vy += (Math.random() * 2 - 1) * kick * Math.sqrt(h);
+        // 阻尼 + 积分
+        p.vx -= p.vx * damp * h; p.vy -= p.vy * damp * h;
+        p.x += p.vx * h; p.y += p.vy * h;
+        // 边界反弹
+        if (p.x < box.x + R) { p.x = box.x + R; p.vx = Math.abs(p.vx) * 0.85; }
+        if (p.x > box.x + box.w - R) { p.x = box.x + box.w - R; p.vx = -Math.abs(p.vx) * 0.85; }
+        if (p.y < box.y + R) { p.y = box.y + R; p.vy = Math.abs(p.vy) * 0.85; }
+        if (p.y > box.y + box.h - R) { p.y = box.y + box.h - R; p.vy = -Math.abs(p.vy) * 0.85; }
+      }
+    }
+  }
+  function thermometer() {
+    const tx = 24, ty = box.y + 6, th = box.h - 12, tw = 12;
+    const grad = ctx.createLinearGradient(0, ty, 0, ty + th);
+    grad.addColorStop(0, 'rgba(180,71,46,.85)');
+    grad.addColorStop(0.55, 'rgba(184,145,58,.8)');
+    grad.addColorStop(1, 'rgba(45,91,138,.8)');
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.roundRect(tx, ty, tw, th, 6); ctx.fill();
+    // 0°C 与 100°C 刻度（滑条 -50..250）
+    const yOf = (t) => ty + (1 - (t + 50) / 300) * th;
+    ctx.strokeStyle = 'rgba(30,38,56,.8)'; ctx.lineWidth = 1.4; ctx.setLineDash([3, 3]);
+    for (const t of [0, 100]) {
+      const y = yOf(t);
+      ctx.beginPath(); ctx.moveTo(tx - 5, y); ctx.lineTo(tx + tw + 5, y); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#7d8191'; ctx.font = '11px "Noto Sans SC", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText('100°', tx + tw + 8, yOf(100));
+    ctx.fillText('0°', tx + tw + 8, yOf(0));
+    // 当前温度指针
+    const y = yOf(T);
+    ctx.fillStyle = '#1e2638';
+    ctx.beginPath(); ctx.moveTo(tx - 4, y); ctx.lineTo(tx - 12, y - 5); ctx.lineTo(tx - 12, y + 5); ctx.closePath(); ctx.fill();
+  }
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(122,79,140,.06)'; ctx.lineWidth = 1;
+    ctx.beginPath(); for (let x = 0; x < W; x += 26) { ctx.moveTo(x, 0); ctx.lineTo(x, H); } ctx.stroke();
+    // 容器
+    ctx.fillStyle = 'rgba(251,248,241,.75)';
+    ctx.beginPath(); ctx.roundRect(box.x, box.y, box.w, box.h, 10); ctx.fill();
+    ctx.strokeStyle = 'rgba(30,38,56,.7)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(box.x, box.y, box.w, box.h, 10); ctx.stroke();
+    const s = solid();
+    // 固态晶格键（透明度随刚度衰减）
+    if (s > 0.04) {
+      ctx.strokeStyle = `rgba(30,38,56,${(s * 0.4).toFixed(3)})`; ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      for (let i = 0; i < N; i++) {
+        const p = parts[i], right = (i % COLS < COLS - 1) ? parts[i + 1] : null, down = i + COLS < N ? parts[i + COLS] : null;
+        if (right) { ctx.moveTo(p.x, p.y); ctx.lineTo(right.x, right.y); }
+        if (down) { ctx.moveTo(p.x, p.y); ctx.lineTo(down.x, down.y); }
+      }
+      ctx.stroke();
+    }
+    // 分子
+    for (const p of parts) {
+      const speed = Math.min(1, Math.hypot(p.vx, p.vy) / 260);
+      ctx.fillStyle = `rgb(${122 + speed * 58 | 0},${79 - speed * 8 | 0},${140 + speed * 6 | 0})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(30,38,56,.5)'; ctx.lineWidth = 1; ctx.stroke();
+    }
+    thermometer();
+    // 读数
+    const mv = parts.reduce((acc, p) => acc + Math.hypot(p.vx, p.vy), 0) / N;
+    $('rv').textContent = mv.toFixed(0) + ' u/s（示意）';
+    const st = T < 0 ? '固态' : T <= 100 ? '液态' : '气态';
+    const el = $('state');
+    el.textContent = st + (T < 0 ? '：分子在晶格位置附近振动' : T <= 100 ? '：脱离晶格，但仍聚集在一起' : '：充满容器，自由运动');
+    el.className = 'state ' + (T < 0 ? 's-solid' : T <= 100 ? 's-liquid' : 's-gas');
+  }
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; // 首帧 rAF 时间戳可能早于脚本时刻，钳制非负
+    if (visible) {
+      if (running) step(dt);
+      draw();
+    }
+    requestAnimationFrame(loop);
+  }
+  $('st').addEventListener('input', () => { readParams(); buildLattice(); });
+  $('play').onclick = () => { running = !running; syncButtons(); };
+  $('reset').onclick = () => { $('st').value = 25; readParams(); init(); };
+  document.addEventListener('visibilitychange', () => { visible = !document.hidden; last = performance.now(); });
+  motionQuery?.addEventListener?.('change', (ev) => { if (ev.matches) { running = false; syncButtons(); } });
+  window.addEventListener('resize', () => { resize(); buildLattice(); });
+  readParams(); init(); syncButtons(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

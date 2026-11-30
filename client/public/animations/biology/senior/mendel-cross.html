@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>孟德尔杂交与分离定律 · PhyitE</title>
+<style>
+  :root { --paper:#f4efe4; --card:#fbf8f1; --ink:#1e2638; --ink3:#7d8191; --c:#7a4f8c; --red:#b4472e; --blue:#2d5b8a; --gold:#b8913a; --green:#3e7e68; --rule:rgba(30,38,56,.15); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: grid; grid-template-columns: 1fr 300px; background: var(--paper); color: var(--ink);
+    font: 14px/1.6 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  canvas { width: 100%; height: 100%; display: block; touch-action: manipulation; }
+  .stage { position: relative; min-height: 0; }
+  aside { padding: 20px 22px; border-left: 1px solid var(--rule); background: var(--card); overflow: auto; }
+  h2 { margin: 0 0 4px; font: 700 20px "Noto Serif SC", serif; }
+  .f { font: italic 18px "Cormorant Garamond", Georgia, serif; color: var(--c); margin-bottom: 10px; }
+  label { display: block; margin: 12px 0 4px; color: #4a5164; }
+  label b { float: right; font: 600 16px "Cormorant Garamond", Georgia, serif; color: var(--ink); }
+  input[type=range] { width: 100%; accent-color: var(--c); }
+  select { width: 100%; height: 32px; border: 1.5px solid var(--ink); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; padding: 0 8px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .pair label { margin-top: 8px; }
+  .row { display: flex; gap: 8px; margin-top: 14px; }
+  button { flex: 1; height: 34px; border: 1.5px solid var(--ink); border-radius: 99px; background: none; cursor: pointer; font: inherit; color: var(--ink); }
+  button.p, button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+  .readout { margin-top: 16px; padding-top: 10px; border-top: 1px dashed var(--rule); font: 16px "Cormorant Garamond", Georgia, serif; }
+  .readout div { display: flex; justify-content: space-between; gap: 10px; padding: 1px 0; }
+  .readout span:last-child { font-weight: 600; text-align: right; }
+  [hidden] { display: none !important; }
+  .hint { margin-top: 12px; font-size: 12px; color: var(--ink3); }
+  .hint b { color: var(--ink); font-weight: 600; }
+  @media (max-width: 700px) { body { grid-template-columns: 1fr; grid-template-rows: 56vh auto; } aside { border-left: 0; border-top: 1px solid var(--rule); } }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="stage"><canvas id="cv" role="img" aria-label="孟德尔杂交：上方为亲本配子形成的棋盘格，显示子代基因型与表现型；下方柱状图对比随机抽样后代的实测频率与理论比例">您的浏览器不支持 Canvas。棋盘格给出杂交后代的基因型与表现型理论比例，柱状图显示随机抽样的实测结果。</canvas></div>
+<aside>
+  <h2>孟德尔杂交</h2>
+  <div class="f" id="fx">F₂ 表现型 3 : 1</div>
+  <div class="row" style="margin-top:6px" role="group" aria-label="杂交模式">
+    <button id="m1" type="button" aria-pressed="true">一对性状</button>
+    <button id="m2" type="button" aria-pressed="false">两对性状</button>
+  </div>
+  <div class="pair">
+    <div><label for="p1a">亲本1 · A/a</label><select id="p1a"></select></div>
+    <div><label for="p2a">亲本2 · A/a</label><select id="p2a"></select></div>
+  </div>
+  <div class="pair" id="locB" hidden>
+    <div><label for="p1b">亲本1 · B/b</label><select id="p1b"></select></div>
+    <div><label for="p2b">亲本2 · B/b</label><select id="p2b"></select></div>
+  </div>
+  <label for="n">模拟后代数 N <b><span id="vn"></span> 粒</b></label><input id="n" type="range" min="10" max="2000" step="10" value="200" />
+  <div class="row"><button id="sim" class="p" type="button">模拟后代</button><button id="play" type="button" aria-pressed="true">暂停</button><button id="reset" type="button">重置</button></div>
+  <div class="readout">
+    <div><span>理论表现型比</span><span id="rT"></span></div>
+    <div><span>基因型 / 表现型种数</span><span id="rK"></span></div>
+    <div><span>基因型比</span><span id="rG"></span></div>
+    <div><span>已抽样本数</span><span id="rN">0</span></div>
+    <div><span>实测比</span><span id="rO">—</span></div>
+    <div><span>最大频率偏差</span><span id="rD">—</span></div>
+    <div><span>所选方格</span><span id="rS">点击棋盘格</span></div>
+  </div>
+  <p class="hint"><b>性状：</b>A 黄色子叶（显性）/ a 绿色（隐性）；B 圆粒（显性）/ b 皱粒（隐性）。<b>前提：</b>完全显性、配子随机结合、两对基因位于非同源染色体上（独立遗传）。每个体从各亲本配子中等概率各取一个，即遗传的“颗粒性”：等位基因在子代中不融合、只分离。多次点击「模拟后代」会累加样本，N 越大，实测频率越接近理论值（大数定律）；模型未考虑基因连锁、突变与致死。</p>
+</aside>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const SERIF = '"Cormorant Garamond", Georgia, serif';
+  const SANS = '"Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif';
+  const NAMES = [['黄色子叶', '绿色子叶'], ['黄色圆粒', '黄色皱粒', '绿色圆粒', '绿色皱粒']];
+  const SHORT = [['黄色', '绿色'], ['黄圆', '黄皱', '绿圆', '绿皱']];
+  const TINT = { y: 'rgba(230,189,63,.26)', g: 'rgba(111,168,99,.26)' };
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  let W = 0, H = 0, dpr = 1, visible = !document.hidden;
+  let mode = 1, running = !mq?.matches, dirty = true;
+  let gam1, gam2, cells, tc, th, counts, ov, total, queue, parts, recent, sel, reveal, acc;
+
+  // ---------- 遗传学计算 ----------
+  const sorted = (s) => s.split('').sort().join(''); // 大写（显性）在前
+  const alleles = (g) => [g[0], g[1]];
+  function gametes(ga, gb) {
+    if (mode === 1) return alleles(ga);
+    const out = [];
+    for (const x of alleles(ga)) for (const y of alleles(gb)) out.push(x + y);
+    return out;
+  }
+  const shape = (c) => (mode === 1 ? { y: c === 0, r: true } : { y: c < 2, r: c % 2 === 0 });
+  function classOf(g) { // g：子代完整基因型，如 "Aa" 或 "AaBb"
+    const a = /A/.test(g) ? 0 : 1;
+    if (mode === 1) return a;
+    return a * 2 + (/B/.test(g) ? 0 : 1);
+  }
+  function recompute() {
+    const v = (id) => $(id).value;
+    const g1 = mode === 1 ? v('p1a') : v('p1a') + v('p1b');
+    const g2 = mode === 1 ? v('p2a') : v('p2a') + v('p2b');
+    gam1 = gametes(v('p1a'), v('p1b')); gam2 = gametes(v('p2a'), v('p2b'));
+    cells = [];
+    for (const x of gam1) for (const y of gam2) {
+      let g = sorted(x[0] + y[0]);
+      if (mode === 2) g += sorted(x[1] + y[1]);
+      cells.push({ g, c: classOf(g) });
+    }
+    const k = mode === 1 ? 2 : 4;
+    tc = Array(k).fill(0); cells.forEach((c) => tc[c.c]++);
+    th = tc.map((n) => n / cells.length);
+    counts = Array(k).fill(0); ov = Array(k).fill(0);
+    total = 0; queue = []; parts = []; recent = []; sel = -1; reveal = reduce() ? 1 : 0; acc = 0;
+    const d = tc.filter((n) => n > 0).reduce(gcd, 0);
+    const ratio = tc.filter((n) => n > 0).map((n) => n / d).join(' : ');
+    const gm = {}; cells.forEach((c) => { gm[c.g] = (gm[c.g] || 0) + 1; });
+    const keys = Object.keys(gm).sort(), gd = keys.map((q) => gm[q]).reduce(gcd, 0);
+    $('fx').textContent = `${g1} × ${g2} → 表现型 ${ratio}`;
+    $('rT').textContent = ratio;
+    $('rK').textContent = `${keys.length} 种 / ${tc.filter((n) => n > 0).length} 种`;
+    $('rG').textContent = mode === 1 ? keys.map((q) => gm[q] / gd + q).join(' : ') : keys.map((q) => gm[q] / gd).join(' : ');
+    $('rS').textContent = '点击棋盘格';
+    dirty = true; resetReadout();
+  }
+  function reduce() { return !!mq?.matches; }
+  function resetReadout() {
+    $('rN').textContent = total; $('rO').textContent = '—'; $('rD').textContent = '—';
+  }
+  function updateReadout() {
+    dirty = false;
+    $('rN').textContent = total;
+    if (!total) { $('rO').textContent = '—'; $('rD').textContent = '—'; return; }
+    let base = -1;
+    tc.forEach((n, i) => { if (n > 0 && (base < 0 || n < tc[base])) base = i; });
+    $('rO').textContent = counts[base] ? tc.map((n, i) => (n ? (counts[i] / counts[base]).toFixed(1) : null)).filter(Boolean).join(' : ') : '样本不足';
+    const dev = Math.max(...th.map((t, i) => Math.abs(counts[i] / total - t))) * 100;
+    $('rD').textContent = dev.toFixed(1) + ' 个百分点';
+  }
+
+  // ---------- 抽样 ----------
+  function simulate() {
+    const n = +$('n').value, m = gam2.length;
+    for (let i = 0; i < n; i++) {
+      const a = Math.floor(Math.random() * gam1.length), b = Math.floor(Math.random() * m);
+      queue.push(cells[a * m + b].c);
+    }
+    if (reduce() && !running) { while (queue.length) land(queue.pop()); ov = counts.map((c) => c / total); }
+    else { running = true; syncPlay(); }
+  }
+  function land(c) { counts[c]++; total++; recent.push(c); if (recent.length > 80) recent.shift(); dirty = true; }
+  function release(dt) {
+    if (!queue.length) return;
+    acc += dt * Math.min(900, 40 + queue.length * 1.5);
+    let k = Math.floor(acc); acc -= k;
+    while (k-- > 0 && queue.length) {
+      const c = queue.pop();
+      if (parts.length < 48) parts.push({ c, a: 0, d: 0.45 + Math.random() * 0.2, j: (Math.random() - 0.5) * 80 });
+      else land(c);
+    }
+  }
+  function syncPlay() { $('play').textContent = running ? '暂停' : '继续'; $('play').setAttribute('aria-pressed', String(running)); }
+
+  // ---------- 界面 ----------
+  const OPT = [['AA', '纯合显性'], ['Aa', '杂合'], ['aa', '纯合隐性']];
+  function fillSelects() {
+    [['p1a', 'A'], ['p2a', 'A'], ['p1b', 'B'], ['p2b', 'B']].forEach(([id, L]) => {
+      const l = L.toLowerCase(), s = $(id); s.innerHTML = '';
+      OPT.forEach(([g, t], i) => {
+        const o = document.createElement('option'); const val = [L + L, L + l, l + l][i];
+        o.value = val; o.textContent = `${val}（${t}）`; if (i === 1) o.selected = true; s.appendChild(o);
+      });
+    });
+  }
+  function setMode(m) {
+    mode = m; $('m1').setAttribute('aria-pressed', String(m === 1)); $('m2').setAttribute('aria-pressed', String(m === 2));
+    $('locB').hidden = m === 1;
+    cv.setAttribute('aria-label', m === 1
+      ? '一对相对性状的杂交：棋盘格显示子代基因型与黄、绿表现型，柱状图对比随机抽样的实测频率与理论比例'
+      : '两对相对性状的杂交：4×4 棋盘格显示子代基因型与黄圆、黄皱、绿圆、绿皱表现型，柱状图对比实测频率与理论比例');
+    recompute();
+  }
+  // ---------- 绘制 ----------
+  function pea(x, y, r, c) {
+    const s = shape(c), a = s.y ? ['#f3d56a', '#e6bd3f', '#a98418'] : ['#9cc78c', '#6fa863', '#3f7040'];
+    ctx.beginPath();
+    if (s.r) ctx.arc(x, y, r, 0, 7);
+    else for (let i = 0; i <= 40; i++) { const t = i / 40 * 6.2832, q = r * (1 + 0.14 * Math.sin(5 * t + 0.6)); i ? ctx.lineTo(x + q * Math.cos(t), y + q * Math.sin(t)) : ctx.moveTo(x + q, y); }
+    ctx.closePath();
+    const g = ctx.createRadialGradient(x - r * .35, y - r * .35, r * .1, x, y, r * 1.1);
+    g.addColorStop(0, a[0]); g.addColorStop(1, a[1]); ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = a[2]; ctx.lineWidth = 1; ctx.stroke();
+    if (!s.r && r > 8) { ctx.beginPath(); ctx.moveTo(x - r * .5, y - r * .1); ctx.quadraticCurveTo(x, y + r * .25, x + r * .5, y - r * .2); ctx.moveTo(x - r * .3, y + r * .45); ctx.lineTo(x + r * .35, y + r * .4); ctx.stroke(); }
+  }
+  const text = (s, x, y, font, color, align = 'center') => { ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align; ctx.fillText(s, x, y); };
+  let hit = null;
+  function drawPunnett(P) {
+    const n = gam1.length, m = n + 1;
+    const cell = Math.max(24, Math.min((P.w - 24) / m, (P.h - 112) / m, 86));
+    const gx = P.x + (P.w - cell * m) / 2, gy = P.y + 50;
+    hit = { gx, gy, cell, n };
+    text(mode === 1 ? '棋盘格：一对性状的配子组合' : '棋盘格：双因子杂交的配子组合', P.x + P.w / 2, P.y + 26, `600 15px ${SANS}`, '#1e2638');
+    text('亲本2 配子 →', gx + cell * (m + 1) / 2, gy - 8, `12px ${SANS}`, '#7d8191');
+    ctx.save(); ctx.translate(gx - 6, gy + cell * m / 2 + 20); ctx.rotate(-Math.PI / 2);
+    text('亲本1 配子 →', 0, 0, `12px ${SANS}`, '#7d8191'); ctx.restore();
+    const fs = Math.max(11, Math.min(18, cell * .26));
+    for (let i = 0; i < n; i++) {
+      text(gam2[i], gx + cell * (i + 1.5), gy + cell * .62, `italic 600 ${fs + 3}px ${SERIF}`, '#7a4f8c');
+      text(gam1[i], gx + cell * .5, gy + cell * (i + 1.62), `italic 600 ${fs + 3}px ${SERIF}`, '#7a4f8c');
+    }
+    cells.forEach((c, idx) => {
+      const i = Math.floor(idx / n), j = idx % n, x = gx + cell * (j + 1), y = gy + cell * (i + 1);
+      const al = Math.max(0, Math.min(1, reveal * (n * n + 4) - idx));
+      if (al <= 0) return;
+      ctx.globalAlpha = al;
+      ctx.fillStyle = shape(c.c).y ? TINT.y : TINT.g; ctx.fillRect(x + 1, y + 1, cell - 2, cell - 2);
+      ctx.strokeStyle = 'rgba(30,38,56,.35)'; ctx.lineWidth = 1; ctx.strokeRect(x + .5, y + .5, cell - 1, cell - 1);
+      pea(x + cell / 2, y + cell * .36, cell * .17, c.c);
+      text(c.g, x + cell / 2, y + cell * .78, `italic 600 ${fs}px ${SERIF}`, '#1e2638');
+      if (sel === c.c) { ctx.strokeStyle = '#b8913a'; ctx.lineWidth = 2.5; ctx.strokeRect(x + 2, y + 2, cell - 4, cell - 4); }
+      ctx.globalAlpha = 1;
+    });
+    ctx.strokeStyle = '#1e2638'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(gx + cell, gy); ctx.lineTo(gx + cell, gy + cell * m); ctx.moveTo(gx, gy + cell); ctx.lineTo(gx + cell * m, gy + cell); ctx.stroke();
+    const ly = gy + cell * m + 22;
+    text(mode === 1 ? 'A 黄色（显性）　a 绿色（隐性）' : 'A 黄色　a 绿色　B 圆粒　b 皱粒（大写为显性）', P.x + P.w / 2, ly, `12px ${SANS}`, '#7d8191');
+    text('黄/绿底色标示表现型；点击方格可高亮同表现型', P.x + P.w / 2, ly + 18, `12px ${SANS}`, '#7d8191');
+  }
+  function barTop(C, i) { const g = chartGeom(C); return g.base - Math.min(1, ov[i] / g.ymax) * g.ph; }
+  function chartGeom(C) {
+    const left = C.x + 44, right = C.x + C.w - 16, top = C.y + 56, base = C.y + C.h - 118;
+    const ph = Math.max(50, base - top), mx = Math.max(...th);
+    return { left, right, top, base: top + ph, ph, ymax: Math.min(1, Math.ceil((mx + 0.12) * 10) / 10) };
+  }
+  function drawChart(C) {
+    const g = chartGeom(C), k = th.length, slot = (g.right - g.left) / k, bw = Math.min(slot * .56, 64);
+    text('实测频率 vs 理论比例', C.x + C.w / 2, C.y + 26, `600 15px ${SANS}`, '#1e2638');
+    ctx.strokeStyle = 'rgba(30,38,56,.12)'; ctx.lineWidth = 1; ctx.setLineDash([3, 4]);
+    for (let v = 0; v <= g.ymax + 1e-6; v += 0.25) {
+      const y = g.base - v / g.ymax * g.ph;
+      ctx.beginPath(); ctx.moveTo(g.left, y); ctx.lineTo(g.right, y); ctx.stroke();
+      text(Math.round(v * 100) + '%', g.left - 6, y + 4, `12px ${SERIF}`, '#7d8191', 'right');
+    }
+    ctx.setLineDash([]); ctx.strokeStyle = '#1e2638'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(g.left, g.top - 6); ctx.lineTo(g.left, g.base); ctx.lineTo(g.right, g.base); ctx.stroke();
+    for (let i = 0; i < k; i++) {
+      const cx = g.left + slot * (i + .5), x = cx - bw / 2;
+      const oh = Math.min(1, ov[i] / g.ymax) * g.ph, thh = th[i] / g.ymax * g.ph;
+      ctx.fillStyle = shape(i).y ? 'rgba(212,165,40,.75)' : 'rgba(95,155,85,.75)'; ctx.fillRect(x, g.base - oh, bw, oh);
+      ctx.setLineDash([5, 3]); ctx.strokeStyle = '#7a4f8c'; ctx.lineWidth = 1.8; ctx.strokeRect(x, g.base - thh, bw, thh); ctx.setLineDash([]);
+      const ty = g.base - Math.max(oh, thh);
+      const obs = total ? (counts[i] / total * 100).toFixed(1) + '%' : '—';
+      text('实测 ' + obs, cx, ty - 20, `600 12px ${SANS}`, '#1e2638');
+      text('理论 ' + +(th[i] * 100).toFixed(1) + '%', cx, ty - 6, `12px ${SANS}`, '#7a4f8c');
+      pea(cx, g.base + 20, 9, i);
+      text(SHORT[mode - 1][i], cx, g.base + 46, `12px ${SANS}`, '#1e2638');
+      text(`n=${counts[i]}（理论 ${tc[i]}/${cells.length}）`, cx, g.base + 62, `12px ${SANS}`, '#7d8191');
+    }
+    text('最近抽取的豌豆', g.left, g.base + 84, `12px ${SANS}`, '#7d8191', 'left');
+    const cap = Math.max(1, Math.floor((g.right - g.left) / 13));
+    recent.slice(-cap).forEach((c, i) => pea(g.left + 6 + i * 13, g.base + 100, 5, c));
+    parts.forEach((p) => {
+      const t = Math.min(1, p.a / p.d), sx = g.left + (g.right - g.left) / 2 + p.j, ex = g.left + slot * (p.c + .5);
+      pea(sx + (ex - sx) * t, (g.top - 24) + (barTop(C, p.c) - 8 - (g.top - 24)) * t * t, 6, p.c);
+    });
+  }
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(122,79,140,.07)'; ctx.lineWidth = 1;
+    ctx.beginPath(); for (let x = 0; x < W; x += 24) { ctx.moveTo(x, 0); ctx.lineTo(x, H); } ctx.stroke();
+    ctx.beginPath(); for (let y = 0; y < H; y += 24) { ctx.moveTo(0, y); ctx.lineTo(W, y); } ctx.stroke();
+    const wide = W >= 640;
+    const P = wide ? { x: 0, y: 0, w: W * .46, h: H } : { x: 0, y: 0, w: W, h: H * .46 };
+    const C = wide ? { x: W * .46, y: 0, w: W * .54, h: H } : { x: 0, y: H * .46, w: W, h: H * .54 };
+    drawPunnett(P); drawChart(C);
+    if (wide) { ctx.strokeStyle = 'rgba(30,38,56,.15)'; ctx.beginPath(); ctx.moveTo(C.x, 12); ctx.lineTo(C.x, H - 12); ctx.stroke(); }
+  }
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = cv.getBoundingClientRect(); W = r.width; H = r.height;
+    cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  // ---------- 主循环与事件 ----------
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; // 首帧 rAF 时间戳可能早于脚本时刻，钳制非负
+    if (visible) {
+      if (reveal < 1) reveal = Math.min(1, reveal + (reduce() ? 1 : dt / 0.9));
+      if (running) {
+        release(dt);
+        for (let i = parts.length - 1; i >= 0; i--) { parts[i].a += dt; if (parts[i].a >= parts[i].d) land(parts.splice(i, 1)[0].c); }
+      }
+      ov = ov.map((v, i) => { const t = total ? counts[i] / total : 0; return reduce() ? t : v + (t - v) * Math.min(1, dt * 8); });
+      if (dirty) updateReadout();
+      draw();
+    }
+    requestAnimationFrame(loop);
+  }
+  cv.addEventListener('pointerdown', (e) => {
+    if (!hit) return;
+    const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    const j = Math.floor((x - hit.gx) / hit.cell) - 1, i = Math.floor((y - hit.gy) / hit.cell) - 1;
+    if (i < 0 || j < 0 || i >= hit.n || j >= hit.n) { sel = -1; $('rS').textContent = '点击棋盘格'; return; }
+    const c = cells[i * hit.n + j]; sel = c.c;
+    $('rS').textContent = `${gam1[i]}×${gam2[j]} → ${c.g}（${NAMES[mode - 1][c.c]}）`;
+  });
+  ['p1a', 'p2a', 'p1b', 'p2b'].forEach((id) => $(id).addEventListener('change', recompute));
+  $('n').addEventListener('input', () => { $('vn').textContent = $('n').value; });
+  $('m1').onclick = () => setMode(1);
+  $('m2').onclick = () => setMode(2);
+  $('sim').onclick = simulate;
+  $('play').onclick = () => { running = !running; syncPlay(); };
+  $('reset').onclick = () => { fillSelects(); $('n').value = 200; $('vn').textContent = 200; recompute(); };
+  document.addEventListener('visibilitychange', () => { visible = !document.hidden; last = performance.now(); });
+  mq?.addEventListener?.('change', (e) => { if (e.matches) { running = false; syncPlay(); } });
+  window.addEventListener('resize', resize);
+  fillSelects(); $('vn').textContent = $('n').value; resize(); setMode(1); syncPlay(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

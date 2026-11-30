@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>圆锥曲线的统一定义 · PhyitE</title>
+<style>
+  :root { --paper:#f4efe4; --card:#fbf8f1; --ink:#1e2638; --ink3:#7d8191; --c:#b4472e; --blue:#2d5b8a; --gold:#b8913a; --green:#3e7e68; --rule:rgba(30,38,56,.15); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: grid; grid-template-columns: 1fr 300px; background: var(--paper); color: var(--ink);
+    font: 14px/1.6 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  canvas { width: 100%; height: 100%; display: block; }
+  .stage { position: relative; min-height: 0; }
+  aside { padding: 22px; border-left: 1px solid var(--rule); background: var(--card); overflow: auto; }
+  h2 { margin: 0 0 4px; font: 700 20px "Noto Serif SC", serif; }
+  .f { font: italic 22px "Cormorant Garamond", Georgia, serif; color: var(--c); margin-bottom: 14px; }
+  label { display: block; margin: 14px 0 4px; color: #4a5164; }
+  label b { float: right; font: 600 16px "Cormorant Garamond", Georgia, serif; color: var(--ink); }
+  input[type=range] { width: 100%; accent-color: var(--c); }
+  .row { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  button { flex: 1; min-height: 34px; border: 1.5px solid var(--ink); border-radius: 99px; background: none; cursor: pointer; font: inherit; color: var(--ink); }
+  button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .readout { margin-top: 18px; padding-top: 12px; border-top: 1px dashed var(--rule); font: 16px "Cormorant Garamond", Georgia, serif; }
+  .readout div { display: flex; justify-content: space-between; }
+  .readout span:last-child { font-weight: 600; }
+  .hint { margin-top: 14px; font-size: 12px; color: var(--ink3); }
+  @media (max-width: 700px) { body { grid-template-columns: 1fr; grid-template-rows: 56vh auto; } aside { border-left: 0; border-top: 1px solid var(--rule); } }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="stage"><canvas id="cv" role="img" aria-label="圆锥曲线统一定义动画：到焦点距离与到准线距离之比为离心率 e 的动点轨迹，e 小于 1 为椭圆、等于 1 为抛物线、大于 1 为双曲线，图中标出焦点、准线与通径">您的浏览器不支持 Canvas。动点到焦点的距离与到准线的距离之比恒为 e，轨迹随 e 变为椭圆、抛物线或双曲线。</canvas></div>
+<aside>
+  <h2>圆锥曲线的统一定义</h2>
+  <div class="f">r = p / (1 + e·cosθ)</div>
+  <label for="se">离心率 e <b><span id="ve"></span></b></label><input id="se" type="range" min="0.1" max="1.9" step="0.01" value="0.5" />
+  <div class="row">
+    <button id="pE" type="button">椭圆 e=0.5</button>
+    <button id="pP" type="button">抛物线 e=1</button>
+    <button id="pH" type="button">双曲线 e=1.6</button>
+  </div>
+  <div class="row"><button id="demo" class="p" type="button" aria-pressed="false">自动演示</button><button id="reset" type="button">重置</button></div>
+  <div class="readout">
+    <div><span>曲线类型</span><span id="rt"></span></div>
+    <div><span>半长轴 a</span><span id="ra">—</span></div>
+    <div><span>半短轴 b</span><span id="rb">—</span></div>
+    <div><span>半焦距 c</span><span id="rc">—</span></div>
+    <div><span>焦点到准线</span><span id="rq"></span></div>
+  </div>
+  <p class="hint">统一定义：平面内到定点 F（焦点）的距离与到定直线 l（准线）的距离之比等于常数 e 的点的轨迹。图中金点是焦点、竖直虚线是准线（x = p/e）、过焦点垂直于对称轴的弦是通径（长 2p，本演示固定 p = 2）。双曲线只画出 1 + e·cosθ &gt; 0 的一支。e 由 1 附近扫过时可见三种曲线的连续演变。</p>
+</aside>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const SERIF = 'italic 17px "Cormorant Garamond", Georgia, serif';
+  let W = 0, H = 0, dpr = 1, visible = !document.hidden;
+  const P = 2; // 半通径 p 固定
+  let e = 0.5, demo = false, target = 0.5, sweep = 1, clock = 0;
+
+  function readParams() {
+    e = +$('se').value;
+    $('ve').textContent = e.toFixed(2);
+  }
+  function syncButtons() {
+    $('demo').setAttribute('aria-pressed', String(demo));
+    $('demo').textContent = demo ? '停止演示' : '自动演示';
+  }
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = cv.getBoundingClientRect(); W = r.width; H = r.height;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  // 视图：按曲线实际范围与准线位置动态取视野，保证椭圆远顶点与准线都可见
+  function view() {
+    let half;
+    if (e < 1 - 1e-6) {
+      const a = P / (1 - e * e);
+      half = Math.max(1.25 * a * (1 + e), 1.2 * P / e + 0.8); // 远顶点距 / 准线距
+    } else if (e > 1 + 1e-6) {
+      half = Math.max(6, 1.2 * P / e + 0.8);
+    } else {
+      half = Math.max(3.6, 1.2 * P + 0.8);
+    }
+    half = Math.min(half, 22);
+    const u = Math.min(W / (2 * half), H / (2 * half * 0.6));
+    return { u, X: (x) => W * 0.44 + x * u, Y: (y) => H / 2 - y * u };
+  }
+  function drawCurve(v) {
+    // 极坐标采样：r = p/(1 + e·cosθ)；双曲线只在分母为正处有定义
+    ctx.strokeStyle = '#b4472e'; ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    let started = false;
+    const RMAX = 60;
+    for (let i = 0; i <= 720; i++) {
+      const th = (i / 720) * 2 * Math.PI;
+      const d = 1 + e * Math.cos(th);
+      if (d <= 1e-4) { started = false; continue; }
+      const r = Math.min(P / d, RMAX);
+      const x = r * Math.cos(th), y = r * Math.sin(th);
+      if (!started) { ctx.moveTo(v.X(x), v.Y(y)); started = true; }
+      else ctx.lineTo(v.X(x), v.Y(y));
+    }
+    ctx.stroke();
+  }
+  function drawFixtures(v) {
+    const X = v.X, Y = v.Y;
+    // 准线 x = p/e
+    const dx = X(P / e);
+    ctx.strokeStyle = 'rgba(30,38,56,.55)'; ctx.lineWidth = 1.2; ctx.setLineDash([6, 4]);
+    ctx.beginPath(); ctx.moveTo(dx, 0); ctx.lineTo(dx, H); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#7d8191'; ctx.font = '13px "Noto Sans SC", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText('准线 l', dx + 6, 10);
+    // 通径：过焦点垂直于对称轴的弦，端点 (0, ±p)
+    ctx.strokeStyle = '#b8913a'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(X(0), Y(-P)); ctx.lineTo(X(0), Y(P)); ctx.stroke();
+    ctx.fillStyle = '#b8913a'; ctx.font = SERIF; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText('2p', X(0) + 6, Y(P * 0.62));
+    // 焦点 F（金点）与顶点
+    ctx.fillStyle = '#b8913a'; ctx.beginPath(); ctx.arc(X(0), Y(0), 5.5, 0, 7); ctx.fill();
+    ctx.fillStyle = '#1e2638'; ctx.font = SERIF; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+    ctx.fillText('F', X(0) + 7, Y(0) - 6);
+    const rv = P / (1 + e); // 近焦点顶点（θ = 0）
+    ctx.fillStyle = '#b4472e'; ctx.beginPath(); ctx.arc(X(rv), Y(0), 4, 0, 7); ctx.fill();
+    // 椭圆时补画中心与另一焦点（空心）
+    if (e < 1) {
+      const a = P / (1 - e * e), c = a * e;
+      ctx.strokeStyle = '#1e2638'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(X(-2 * c), Y(0), 4.5, 0, 7); ctx.stroke();
+      ctx.fillStyle = 'rgba(30,38,56,.6)'; ctx.font = SERIF; ctx.textBaseline = 'bottom';
+      ctx.fillText("F'", X(-2 * c) + 6, Y(0) - 5);
+    }
+    // r 与到准线距离的对应：从曲线上取一点连 F，并作准线垂线，比值 = e
+    const th = -0.55, r = P / (1 + e * Math.cos(th));
+    const px = r * Math.cos(th), py = r * Math.sin(th);
+    ctx.strokeStyle = 'rgba(62,126,104,.95)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(X(0), Y(0)); ctx.lineTo(X(px), Y(py)); ctx.stroke();          // |MF|
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(X(px), Y(py)); ctx.lineTo(X(P / e), Y(py)); ctx.stroke();      // |Md|
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#3e7e68'; ctx.font = SERIF; ctx.textAlign = 'center';
+    ctx.fillText('|MF|', X(px * 0.55), Y(py * 0.55) - 10);
+    ctx.fillStyle = '#7d8191'; ctx.textAlign = 'left';
+    ctx.fillText('|Md|', (X(px) + X(P / e)) / 2 + 4, Y(py) - 8);
+    ctx.fillStyle = '#3e7e68'; ctx.beginPath(); ctx.arc(X(px), Y(py), 4, 0, 7); ctx.fill();
+  }
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    // 方格纸底纹
+    ctx.strokeStyle = 'rgba(180,71,46,.06)'; ctx.lineWidth = 1;
+    ctx.beginPath(); for (let x = 0; x < W; x += 24) { ctx.moveTo(x, 0); ctx.lineTo(x, H); } ctx.stroke();
+    ctx.beginPath(); for (let y = 0; y < H; y += 24) { ctx.moveTo(0, y); ctx.lineTo(W, y); } ctx.stroke();
+    const v = view();
+    drawCurve(v); drawFixtures(v);
+    // 读数
+    $('rt').textContent = e < 1 - 1e-6 ? '椭圆（0 < e < 1）' : e > 1 + 1e-6 ? '双曲线（e > 1）' : '抛物线（e = 1）';
+    if (e < 1 - 1e-6) {
+      const a = P / (1 - e * e), c = a * e, b2 = a * Math.sqrt(1 - e * e);
+      $('ra').textContent = a.toFixed(2); $('rb').textContent = b2.toFixed(2); $('rc').textContent = c.toFixed(2);
+    } else if (e > 1 + 1e-6) {
+      const a = P / (e * e - 1), c = a * e, b2 = a * Math.sqrt(e * e - 1);
+      $('ra').textContent = a.toFixed(2); $('rb').textContent = b2.toFixed(2); $('rc').textContent = c.toFixed(2);
+    } else { $('ra').textContent = '∞'; $('rb').textContent = '—'; $('rc').textContent = 'p/2 = 1.00'; }
+    $('rq').textContent = (P / e).toFixed(2);
+  }
+  // 自动演示：e 在 0.05 与 1.85 之间来回扫，经过 1 时放慢体会抛物线
+  function step(dt) {
+    target += sweep * dt * 0.22;
+    if (target > 1.85) { target = 1.85; sweep = -1; }
+    if (target < 0.1) { target = 0.1; sweep = 1; }
+    const slow = Math.abs(target - 1) < 0.12 ? 0.25 : 1; // 越过 e=1 时放慢
+    const next = e + (target - e) * Math.min(1, dt * 3 * slow);
+    e = next; $('se').value = e; $('ve').textContent = e.toFixed(2);
+  }
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; // 首帧 rAF 时间戳可能早于脚本时刻，钳制非负
+    if (visible && demo) { step(dt); draw(); }
+    requestAnimationFrame(loop);
+  }
+  $('se').addEventListener('input', () => { readParams(); demo = false; syncButtons(); draw(); });
+  const goPreset = (val) => {
+    target = val; demo = false; syncButtons();
+    // 预设仍用平滑过渡：复用 demo 的插值但只跑一轮
+    const from = e, t0 = performance.now();
+    const tick = (now) => {
+      const p = Math.min(1, (now - t0) / 900), q = p * p * (3 - 2 * p);
+      e = from + (val - from) * q;
+      $('se').value = e; $('ve').textContent = e.toFixed(2);
+      if (visible) draw();
+      if (p < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  };
+  $('pE').onclick = () => goPreset(0.5);
+  $('pP').onclick = () => goPreset(1);
+  $('pH').onclick = () => goPreset(1.6);
+  $('demo').onclick = () => { demo = !demo; sweep = target > 1 ? -1 : 1; syncButtons(); };
+  $('reset').onclick = () => { $('se').value = 0.5; readParams(); demo = false; target = 0.5; sweep = 1; syncButtons(); draw(); };
+  document.addEventListener('visibilitychange', () => { visible = !document.hidden; last = performance.now(); });
+  motionQuery?.addEventListener?.('change', (ev) => { if (ev.matches) { demo = false; syncButtons(); draw(); } });
+  window.addEventListener('resize', () => { resize(); draw(); });
+  readParams(); resize(); syncButtons(); draw(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

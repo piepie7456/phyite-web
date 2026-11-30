@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>双缝干涉 · PhyitE</title>
+<style>
+  :root { --paper:#f4efe4; --card:#fbf8f1; --ink:#1e2638; --ink3:#7d8191; --c:#2d5b8a; --red:#b4472e; --gold:#b8913a; --green:#3e7e68; --rule:rgba(30,38,56,.15); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { display: grid; grid-template-columns: 1fr 300px; background: var(--paper); color: var(--ink);
+    font: 14px/1.6 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  canvas { width: 100%; height: 100%; display: block; }
+  .stage { position: relative; min-height: 0; }
+  aside { padding: 22px; border-left: 1px solid var(--rule); background: var(--card); overflow: auto; }
+  h2 { margin: 0 0 4px; font: 700 20px "Noto Serif SC", serif; }
+  .f { font: italic 21px "Cormorant Garamond", Georgia, serif; color: var(--c); margin-bottom: 14px; }
+  label { display: block; margin: 14px 0 4px; color: #4a5164; }
+  label b { float: right; font: 600 16px "Cormorant Garamond", Georgia, serif; color: var(--ink); }
+  input[type=range] { width: 100%; accent-color: var(--c); }
+  .row { display: flex; gap: 8px; margin-top: 16px; }
+  button { flex: 1; min-height: 36px; border: 1.5px solid var(--ink); border-radius: 99px; background: none; cursor: pointer; font: inherit; color: var(--ink); }
+  button.p { background: var(--ink); color: var(--paper); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+  .readout { margin-top: 18px; padding-top: 12px; border-top: 1px dashed var(--rule); font: 16px "Cormorant Garamond", Georgia, serif; }
+  .readout div { display: flex; justify-content: space-between; }
+  .readout span:last-child { font-weight: 600; }
+  .hint { margin-top: 14px; font-size: 12px; color: var(--ink3); }
+  @media (max-width: 700px) { body { grid-template-columns: 1fr; grid-template-rows: 56vh auto; } aside { border-left: 0; border-top: 1px solid var(--rule); } }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="stage"><canvas id="cv" role="img" aria-label="双缝干涉动画：左侧平面波入射双缝，两条缝作为相干波源发出圆形波前，波程相差整数倍波长处相长、半整数倍处相消；右侧给出屏上强度分布曲线与彩色条纹">您的浏览器不支持 Canvas。双缝发出的相干波前交叠，屏上出现明暗相间的干涉条纹。</canvas></div>
+<aside>
+  <h2>双缝干涉</h2>
+  <div class="f">Δy = λL / d</div>
+  <label for="sw">波长 λ <b><span id="vw"></span> nm</b></label><input id="sw" type="range" min="400" max="700" step="5" value="550" />
+  <label for="sd">缝间距 d <b><span id="vd"></span> μm</b></label><input id="sd" type="range" min="4" max="20" step="0.5" value="8" />
+  <label for="sa">缝宽 a <b><span id="va"></span> μm</b></label><input id="sa" type="range" min="1.5" max="8" step="0.5" value="3" />
+  <div class="row"><button id="play" class="p" type="button" aria-pressed="true">暂停</button><button id="reset" type="button">重置</button></div>
+  <div class="readout">
+    <div><span>条纹间距 Δy</span><span id="rd"></span></div>
+    <div><span>中央亮纹半宽</span><span id="rw"></span></div>
+    <div><span>屏 ±10 cm 内亮纹</span><span id="rn"></span></div>
+    <div><span>屏距 L</span><span>1.2 m（固定）</span></div>
+  </div>
+  <p class="hint">两缝到屏上某点的波程差 δ = d·sinθ ≈ d·y/L：δ = kλ 处两波同相相长（亮纹），δ = (k+½)λ 处反相相消。缝宽 a 通过单缝衍射因子 sinc²(πay/λL) 调制各条纹亮度（包络）。波长决定颜色与条纹间距（λ↑ 条纹变疏），缝距决定疏密（d↑ 条纹变密）。强度公式为夫琅禾费近似；波前图仅示意球面波的相位关系。</p>
+</aside>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let W = 0, H = 0, dpr = 1, visible = !document.hidden;
+  let lam = 550e-9, d = 8e-6, a = 3e-6;
+  const L = 1.2, YMAX = 0.10; // 屏距 1.2 m，屏上展示 ±10 cm
+  let running = !motionQuery?.matches, phase = 0;
+  const twoPi = Math.PI * 2;
+
+  function readParams() {
+    lam = +$('sw').value * 1e-9;
+    d = +$('sd').value * 1e-6;
+    a = +$('sa').value * 1e-6;
+    $('vw').textContent = $('sw').value;
+    $('vd').textContent = (+$('sd').value).toFixed(1);
+    $('va').textContent = (+$('sa').value).toFixed(1);
+  }
+  function syncButtons() {
+    $('play').setAttribute('aria-pressed', String(running));
+    $('play').textContent = running ? '暂停' : '播放';
+  }
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = cv.getBoundingClientRect(); W = r.width; H = r.height;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  // 波长 → 近似 RGB（可见光分段线性）
+  function wlColor(w) {
+    let r = 0, g = 0, b = 0;
+    if (w < 440) { r = (440 - w) / 60; b = 1; }
+    else if (w < 490) { g = (w - 440) / 50; b = 1; }
+    else if (w < 510) { g = 1; b = (510 - w) / 20; }
+    else if (w < 580) { r = (w - 510) / 70; g = 1; }
+    else if (w < 645) { r = 1; g = (645 - w) / 65; }
+    else { r = 1; }
+    // 两端略降饱和，避免边缘刺眼
+    const f = w < 420 ? 0.55 + 0.45 * (w - 400) / 20 : w > 660 ? 0.55 + 0.45 * (700 - w) / 40 : 1;
+    return [r * f, g * f, b * f];
+  }
+  const sinc = (x) => (Math.abs(x) < 1e-9 ? 1 : Math.sin(x) / x);
+  // 屏上 y 处的相对强度：双缝干涉 × 单缝包络
+  const intensity = (y) => {
+    const t1 = Math.PI * d * y / (lam * L);
+    const t2 = Math.PI * a * y / (lam * L);
+    return Math.pow(Math.cos(t1), 2) * Math.pow(sinc(t2), 2);
+  };
+  // 强度剖面只依赖 λ/d/a 与采样数，与相位无关：缓存后每帧不再重复计算
+  let profKey = '', profs = new Map();
+  function profile(n) {
+    const key = lam + '|' + d + '|' + a;
+    if (key !== profKey) { profKey = key; profs.clear(); }
+    let arr = profs.get(n);
+    if (!arr) {
+      arr = new Float32Array(n + 1);
+      for (let i = 0; i <= n; i++) arr[i] = intensity((0.5 - i / n) * 2 * YMAX);
+      profs.set(n, arr);
+    }
+    return arr;
+  }
+  function layout() {
+    const waveW = Math.min(W * 0.55, H * 0.95);   // 波动区宽
+    const pad = 12;
+    const wave = { x: pad, y: pad, w: waveW - pad * 1.5, h: H - pad * 2 };
+    const graph = { x: wave.x + wave.w + pad * 2.2, y: pad + 16, w: W - (wave.x + wave.w + pad * 2.2) - pad, h: H - pad * 2 - 32 };
+    return { wave, graph };
+  }
+  function drawWave(lo, col) {
+    const { wave } = lo;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(wave.x, wave.y, wave.w, wave.h); ctx.clip();
+    ctx.fillStyle = 'rgba(251,248,241,.7)'; ctx.fillRect(wave.x, wave.y, wave.w, wave.h);
+    const sx = wave.x + wave.w * 0.24;            // 双缝所在 x
+    const gap = Math.min(wave.h * 0.22, (+$('sd').value) * 6); // 两缝间距（示意比例，μm→px）
+    const cy1 = wave.y + wave.h / 2 - gap / 2, cy2 = wave.y + wave.h / 2 + gap / 2;
+    // 波长像素长度：仅作视觉示意，λ 400→700nm 映射到 20→32px（用物理波长会得到亚像素步长）
+    const lw = 20 + ((lam * 1e9) - 400) / 300 * 12;
+    const off = phase * lw;
+    ctx.strokeStyle = `rgba(${col[0] * 255 | 0},${col[1] * 255 | 0},${col[2] * 255 | 0},.5)`;
+    ctx.lineWidth = 1.6;
+    for (let r = sx - wave.x - (((sx - wave.x) / lw | 0) * lw) - off % lw; r < sx; r += lw) {
+      if (r < 2) continue;
+      ctx.beginPath(); ctx.moveTo(wave.x + r, wave.y); ctx.lineTo(wave.x + r, wave.y + wave.h); ctx.stroke();
+    }
+    // 两缝发出的圆形波前（缝右侧）
+    const Rmax = wave.x + wave.w - sx;
+    for (const cy of [cy1, cy2]) {
+      ctx.strokeStyle = `rgba(${col[0] * 255 | 0},${col[1] * 255 | 0},${col[2] * 255 | 0},.42)`;
+      for (let r = lw - (off % lw); r < Rmax + lw; r += lw) {
+        if (r <= 0) continue;
+        ctx.beginPath(); ctx.arc(sx, cy, r, -Math.PI / 2.6, Math.PI / 2.6); ctx.stroke();
+      }
+    }
+    // 屏（波动区右缘）上的条纹亮带
+    const stripW = 10, sy0 = wave.y, sh = wave.h;
+    const rgbStr = `${col[0] * 255 | 0},${col[1] * 255 | 0},${col[2] * 255 | 0}`;
+    const stripI = profile(sh);                   // 屏上物理坐标处的强度（缓存）
+    for (let i = 0; i < sh; i++) {
+      ctx.fillStyle = `rgba(${rgbStr},${(stripI[i] * 0.95).toFixed(3)})`;
+      ctx.fillRect(wave.x + wave.w - stripW, sy0 + i, stripW, 1);
+    }
+    ctx.strokeStyle = 'rgba(30,38,56,.7)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(wave.x + wave.w - stripW - 1, sy0); ctx.lineTo(wave.x + wave.w - stripW - 1, sy0 + sh); ctx.stroke();
+    // 障碍板与双缝
+    ctx.fillStyle = '#1e2638';
+    ctx.fillRect(sx - 2.5, wave.y, 5, cy1 - gap * 0.06 - wave.y);
+    ctx.fillRect(sx - 2.5, cy1 + gap * 0.06, 5, cy2 - cy1 - gap * 0.12);
+    ctx.fillRect(sx - 2.5, cy2 + gap * 0.06, 5, wave.y + wave.h - (cy2 + gap * 0.06));
+    ctx.fillStyle = '#7d8191'; ctx.font = '12px "Noto Sans SC", "Microsoft YaHei", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText('λ 入射平面波 → 双缝 S₁ S₂ → 屏', wave.x + wave.w / 2, wave.y + wave.h - 6);
+    ctx.restore();
+    // 缝标记
+    ctx.fillStyle = '#b8913a';
+    ctx.font = 'italic 600 13px "Cormorant Garamond", Georgia, serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    ctx.fillText('S₁', sx - 8, cy1); ctx.fillText('S₂', sx - 8, cy2);
+  }
+  function drawGraph(lo, col) {
+    const { graph } = lo;
+    const gx = graph.x, gy = graph.y, gw = graph.w, gh = graph.h;
+    ctx.fillStyle = 'rgba(251,248,241,.85)'; ctx.fillRect(gx, gy, gw, gh);
+    ctx.strokeStyle = 'rgba(30,38,56,.25)'; ctx.lineWidth = 1; ctx.strokeRect(gx, gy, gw, gh);
+    ctx.fillStyle = '#7d8191'; ctx.font = '12px "Noto Sans SC", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText('屏上相对强度 I(y)（y 轴竖直，中央亮纹居中）', gx + gw / 2, gy - 3);
+    // 曲线：纵轴为屏位置 y，横轴为强度
+    const rgb = `${col[0] * 255 | 0},${col[1] * 255 | 0},${col[2] * 255 | 0}`;
+    ctx.beginPath();
+    const gI = profile(gh);
+    for (let i = 0; i <= gh; i++) {
+      const px = gx + 4 + gI[i] * (gw - 10);
+      const py = gy + i;
+      i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+    }
+    ctx.strokeStyle = `rgb(${rgb})`; ctx.lineWidth = 2; ctx.stroke();
+    // 相长/相消标注：y=0 亮纹
+    ctx.strokeStyle = 'rgba(30,38,56,.4)'; ctx.setLineDash([4, 3]);
+    ctx.beginPath(); ctx.moveTo(gx, gy + gh / 2); ctx.lineTo(gx + gw, gy + gh / 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#7d8191'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText('I', gx + 2, gy - 8);
+    ctx.textAlign = 'right';
+    ctx.fillText('0', gx + gw - 2, gy + gh + 12);
+    ctx.fillText('Imax', gx + gw - 2, gy + gh / 2 - 8);
+  }
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(45,91,138,.06)'; ctx.lineWidth = 1;
+    ctx.beginPath(); for (let x = 0; x < W; x += 26) { ctx.moveTo(x, 0); ctx.lineTo(x, H); } ctx.stroke();
+    const col = wlColor(lam * 1e9);
+    const lo = layout();
+    drawWave(lo, col); drawGraph(lo, col);
+    // 读数
+    const dy = lam * L / d, half = lam * L / a;
+    $('rd').textContent = (dy * 100).toFixed(2) + ' cm';
+    $('rw').textContent = (half * 100).toFixed(2) + ' cm';
+    // ±YMAX 内亮纹：中央 1 条 + 两侧各 floor(YMAX/dy) 条
+    const pairs = Math.floor(YMAX / dy);
+    $('rn').textContent = (1 + pairs * 2) + ' 条';
+  }
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; // 首帧 rAF 时间戳可能早于脚本时刻，钳制非负
+    if (visible) {
+      if (running) phase = (phase + dt * 0.9) % 1;
+      draw();
+    }
+    requestAnimationFrame(loop);
+  }
+  ['sw', 'sd', 'sa'].forEach((id) => $(id).addEventListener('input', () => { readParams(); draw(); }));
+  $('play').onclick = () => { running = !running; syncButtons(); };
+  $('reset').onclick = () => {
+    $('sw').value = 550; $('sd').value = 8; $('sa').value = 3;
+    readParams(); phase = 0; draw();
+  };
+  document.addEventListener('visibilitychange', () => { visible = !document.hidden; last = performance.now(); });
+  motionQuery?.addEventListener?.('change', (ev) => { if (ev.matches) { running = false; syncButtons(); } });
+  window.addEventListener('resize', () => { resize(); draw(); });
+  readParams(); resize(); syncButtons(); draw(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
