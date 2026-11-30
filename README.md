@@ -6,6 +6,8 @@
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/License-PolyForm_Noncommercial_1.0.0-b8913a)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-b8913a)](CONTRIBUTING.md)
 
+**该网站目前还不完善，由个人开发，欢迎广大开发者批评指导**
+
 理科交互可视化主站（phyite.cn）。数学 / 物理 / 化学 / 生物 × 初中 / 高中 / 大学，用可以拖动的动画看懂每一个概念。
 
 **纯静态网站**：无后端、无数据库、无需登录。构建产物是纯 HTML/CSS/JS，可部署到任意静态托管。
