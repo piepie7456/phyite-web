@@ -179,6 +179,10 @@ const vReveal = {
       </div>
       <div v-reveal class="container achievements-heading">
         <h2 id="space-achievements-title">{{ i18n.t('cosmos.achievements.title') }}</h2>
+        <p class="achievements-intro">{{ i18n.t('cosmos.achievementsIntro') }}</p>
+        <RouterLink class="space-button achievements-link" :to="{ name: 'space-achievements' }">
+          {{ i18n.t('cosmos.achievementsLink') }} <span aria-hidden="true">→</span>
+        </RouterLink>
       </div>
     </section>
   </article>

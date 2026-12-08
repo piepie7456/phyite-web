@@ -118,6 +118,18 @@ const router = createRouter({
       },
     },
     {
+      path: '/discover/space/achievements',
+      name: 'space-achievements',
+      component: () => import('@/views/SpaceAchievementsView.vue'),
+      meta: {
+        discovery: true,
+        title: '航天成就展：从天空到太空',
+        titleEn: 'Spaceflight Achievements: From the Sky to Space',
+        description: '从热气球、莱特飞行者到空间站与火星车，按时间讲述人类离开地面、进入太空的重要成就。',
+        descriptionEn: 'From hot-air balloons and the Wright Flyer to space stations and Mars rovers, the milestones of humanity leaving the ground and entering space.',
+      },
+    },
+    {
       path: '/discover/space/apollo-11',
       name: 'space-apollo-11',
       component: () => import('@/views/ApolloMissionView.vue'),

@@ -82,7 +82,7 @@ function isSpaRoute(pathname) {
   if (clean === '/') return true;
   if (clean === '/explore') return true;
   if (/^\/discover\/(?:space|geology|ocean|ecology)$/.test(clean)) return true;
-  if (/^\/discover\/space\/(?:gallery|navigation|apollo-11)$/.test(clean)) return true;
+  if (/^\/discover\/space\/(?:gallery|navigation|apollo-11|achievements)$/.test(clean)) return true;
   if (/^\/discover\/space\/solar-system(?:\/(?:viewer|planets|how-it-works))?$/.test(clean)) return true;
   const collection = clean.match(/^\/explore\/([^/]+)\/([^/]+)$/);
   if (collection) return SUBJECTS.has(collection[1]) && STAGES.has(collection[2]);
