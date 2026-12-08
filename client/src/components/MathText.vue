@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue';
-import { renderMathToHtml } from '@/utils/math';
+import { renderMathToHtml, stripMathForMeta } from '@/utils/math';
 
 const props = defineProps({
   text: {
@@ -11,13 +11,13 @@ const props = defineProps({
     type: String,
     default: 'span',
   },
+  typeset: { type: Boolean, default: true },
 });
 
 const hasMath = computed(() => props.text.includes('$'));
-const html = computed(() => (hasMath.value ? renderMathToHtml(props.text) : ''));
 </script>
 
 <template>
-  <component :is="tag" v-if="hasMath" class="math-text" v-html="html" />
-  <component :is="tag" v-else class="math-text">{{ text }}</component>
+  <component :is="tag" v-if="hasMath && typeset" class="math-text" v-html="renderMathToHtml(text)" />
+  <component :is="tag" v-else class="math-text">{{ hasMath ? stripMathForMeta(text) : text }}</component>
 </template>

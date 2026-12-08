@@ -1,7 +1,6 @@
 <script setup>
 import { subjects, stages, localName } from '@/data/taxonomy';
 import { useI18n } from '@/stores/i18n';
-import MathText from '@/components/MathText.vue';
 const i18n = useI18n();
 const year = new Date().getFullYear();
 const sName = (s) => localName(s, i18n.isEn);
@@ -24,7 +23,7 @@ const sName = (s) => localName(s, i18n.isEn);
       </div>
       <div class="bottom">
         <span>© {{ year }} PhyitE · phyite.cn</span>
-        <span class="hand"><MathText text="$\oint \text{curiosity} \cdot \mathrm{d}(\text{knowledge}) > 0$" /></span>
+        <span class="hand">∮ curiosity · d(knowledge) &gt; 0</span>
       </div>
     </div>
   </footer>
@@ -105,6 +104,23 @@ const sName = (s) => localName(s, i18n.isEn);
 @media (max-width: 560px) {
   .top {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 14px;
+    padding-block: 32px 24px;
+  }
+  .logo {
+    margin-bottom: 10px;
+  }
+  .col {
+    gap: 0;
+  }
+  .col-title {
+    margin-bottom: 3px;
+  }
+  .col a {
+    display: flex;
+    align-items: center;
+    min-height: var(--tap-size);
+    line-height: 1.4;
   }
   .bottom {
     flex-direction: column;

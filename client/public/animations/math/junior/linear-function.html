@@ -26,7 +26,24 @@
   .readout div { display: flex; justify-content: space-between; }
   .readout span:last-child { font-weight: 600; }
   .hint { margin-top: 14px; font-size: 12px; color: var(--ink3); }
-  @media (max-width: 700px) { body { grid-template-columns: 1fr; grid-template-rows: 56vh auto; } aside { border-left: 0; border-top: 1px solid var(--rule); } }
+  @media (max-width: 700px) {
+    body {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: clamp(160px, 43vh, 340px) minmax(0, 1fr);
+      grid-template-rows: clamp(160px, 43svh, 340px) minmax(0, 1fr);
+    }
+    aside {
+      padding: 14px 16px 20px;
+      border-left: 0;
+      border-top: 1px solid var(--rule);
+      overflow-wrap: anywhere;
+    }
+  }
+  @media (max-width: 700px), (pointer: coarse) {
+    aside :is(button, select) { min-height: 44px; }
+    aside select { font-size: 16px; }
+    aside input[type=range] { min-height: 36px; margin-inline: 0; }
+  }
   @media (prefers-reduced-motion: reduce) {
     * { animation: none !important; transition: none !important; }
   }
@@ -92,7 +109,7 @@
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('y', v.X(0) + 10, 14);
     for (let x = -8; x <= 8; x += 2) { if (x) { ctx.fillText(String(x), v.X(x), v.Y(0) + 6); } }
   }
-  function drawLine(v) {
+  function drawLine(v, xIntercept) {
     const X = v.X, Y = v.Y;
     const y1 = k * (-v.xr) + b, y2 = k * v.xr + b;
     // 斜率三角形：从 (1, y(1)) 走 Δx=1 到 (2, y(1))，再竖直上升到 (2, y(2))
@@ -109,9 +126,8 @@
       ctx.fillText('Δy = ' + k.toFixed(1), X(xa) + 6, Y((ya + yb) / 2));
     }
     // 与坐标轴交点
-    if (Math.abs(k) > 1e-6) {
-      const x0 = -b / k;
-      if (Math.abs(x0) <= v.xr + 1) { ctx.fillStyle = '#b8913a'; ctx.beginPath(); ctx.arc(X(x0), Y(0), 5, 0, 7); ctx.fill(); }
+    if (xIntercept !== null && Math.abs(xIntercept) <= v.xr + 1) {
+      ctx.fillStyle = '#b8913a'; ctx.beginPath(); ctx.arc(X(xIntercept), Y(0), 5, 0, 7); ctx.fill();
     }
     ctx.fillStyle = '#b4472e'; ctx.beginPath(); ctx.arc(X(0), Y(b), 5, 0, 7); ctx.fill();
     // 直线本体（画在交点之上，颜色为主色）
@@ -125,12 +141,14 @@
     ctx.fillText(`y = ${k.toFixed(1)}x ${b < 0 ? '−' : '+'} ${Math.abs(b).toFixed(1)}`, sx, sy);
   }
   function draw() {
+    if (W <= 0 || H <= 0) return;
     ctx.clearRect(0, 0, W, H);
     const v = view();
-    drawGrid(v); drawLine(v);
+    const xIntercept = Math.abs(k) > 1e-6 ? -b / k : null;
+    drawGrid(v); drawLine(v, xIntercept);
     $('rf').textContent = `y = ${k.toFixed(1)}x ${b < 0 ? '−' : '+'} ${Math.abs(b).toFixed(1)}`;
     $('rth').textContent = (Math.atan(k) * 180 / Math.PI).toFixed(1) + '°';
-    $('rx').textContent = Math.abs(k) > 1e-6 ? `( ${x0.toFixed(2)}, 0 )` : '（无，平行于 x 轴）';
+    $('rx').textContent = xIntercept !== null ? `( ${xIntercept.toFixed(2)}, 0 )` : '（无，平行于 x 轴）';
     $('rt').textContent = k > 0 ? 'y 随 x 增大而增大' : k < 0 ? 'y 随 x 增大而减小' : 'y = b（常函数）';
   }
   // 自动演示：0 = 扫 k，1 = 扫 b，各自在极值间往返

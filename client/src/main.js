@@ -3,8 +3,10 @@ import { createApp } from 'vue';
 import { createPinia } from 'pinia';
 import App from './App.vue';
 import router from './router';
+import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/base.css';
+import './styles/space-button.css';
 
 const app = createApp(App);
 app.use(createPinia());

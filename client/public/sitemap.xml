@@ -13,7 +13,19 @@
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://phyite.cn/discover/cosmos</loc>
+    <loc>https://phyite.cn/discover/space</loc>
+  </url>
+  <url>
+    <loc>https://phyite.cn/discover/space/gallery</loc>
+  </url>
+  <url>
+    <loc>https://phyite.cn/discover/space/navigation</loc>
+  </url>
+  <url>
+    <loc>https://phyite.cn/discover/space/solar-system/planets</loc>
+  </url>
+  <url>
+    <loc>https://phyite.cn/discover/space/solar-system/how-it-works</loc>
   </url>
   <url>
     <loc>https://phyite.cn/discover/geology</loc>
@@ -245,5 +257,11 @@
     <lastmod>2026-10-25</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://phyite.cn/discover/space/apollo-11</loc>
+    <lastmod>2026-10-25</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
   </url>
 </urlset>

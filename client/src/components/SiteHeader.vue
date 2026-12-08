@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch, onMounted, onBeforeUnmount } from 'vue';
+import { nextTick, ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useRoute } from 'vue-router';
 import DiscoveryIcon from '@/components/deco/DiscoveryIcon.vue';
 import { discoveryTopics } from '@/data/discovery';
@@ -13,6 +13,8 @@ const discoveryOpen = ref(false);
 const discoveryTrigger = ref(null);
 const langOpen = ref(false);
 const navOpen = ref(false);
+const nav = ref(null);
+const navTrigger = ref(null);
 const scrolled = ref(false);
 
 const onScroll = () => (scrolled.value = window.scrollY > 8);
@@ -36,6 +38,7 @@ const onDocKeydown = (e) => {
     if (focusInMenu) discoveryTrigger.value?.focus();
     return;
   }
+  if (navOpen.value && nav.value?.contains(document.activeElement)) navTrigger.value?.focus();
   closeAll();
 };
 
@@ -65,6 +68,14 @@ function closeAll() {
   discoveryOpen.value = false;
   langOpen.value = false;
   navOpen.value = false;
+}
+
+async function toggleNav(event) {
+  navOpen.value = !navOpen.value;
+  if (navOpen.value && event.detail === 0) {
+    await nextTick();
+    nav.value?.querySelector('a')?.focus();
+  }
 }
 
 let docListening = false;
@@ -108,14 +119,14 @@ function selectLang(lang) {
       </RouterLink>
 
       <!-- 主导航 -->
-      <nav id="site-nav" class="nav" :class="{ open: navOpen }" :aria-label="i18n.t('a11y.mainNav')">
+      <nav id="site-nav" ref="nav" class="nav" :class="{ open: navOpen }" :aria-label="i18n.t('a11y.mainNav')">
         <!-- 1. 主页链接 -->
-        <RouterLink to="/" class="nav-link" :class="{ active: route.name === 'home' }" :aria-current="route.name === 'home' ? 'page' : undefined">
+        <RouterLink to="/" class="nav-link" :class="{ active: route.name === 'home' }" :aria-current="route.name === 'home' ? 'page' : undefined" @click="closeAll">
           {{ i18n.t('nav.home') }}
         </RouterLink>
 
         <!-- 2. 学科页面 -->
-        <RouterLink to="/explore" class="nav-link" :class="{ active: route.name === 'explore' || route.name === 'collection' }" :aria-current="route.name === 'explore' ? 'page' : undefined">
+        <RouterLink to="/explore" class="nav-link" :class="{ active: route.name === 'explore' || route.name === 'collection' }" :aria-current="route.name === 'explore' ? 'page' : undefined" @click="closeAll">
           {{ i18n.t('nav.subjects') }}
         </RouterLink>
 
@@ -148,7 +159,7 @@ function selectLang(lang) {
                 :to="{ name: `discovery-${topic.id}` }"
                 class="dropdown-item"
                 exact-active-class="active"
-                @click="discoveryOpen = false"
+                @click="closeAll"
               >
                 <DiscoveryIcon :topic="topic" />
                 <span class="item-name">{{ localName(topic, i18n.isEn) }}</span>
@@ -173,11 +184,7 @@ function selectLang(lang) {
             :title="i18n.t('a11y.switchLang')"
             @click="langOpen = !langOpen"
           >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="globe-icon" aria-hidden="true">
-              <circle cx="12" cy="12" r="10" />
-              <line x1="2" y1="12" x2="22" y2="12" />
-              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-            </svg>
+            <span class="lang-icon" aria-hidden="true" />
             <span class="lang-text">{{ i18n.locale === 'zh' ? i18n.t('lang.zh') : i18n.t('lang.en') }}</span>
             <svg class="chevron" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
               <path d="M1.5 3.5 5 7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.4" />
@@ -210,12 +217,13 @@ function selectLang(lang) {
 
         <!-- 移动端汉堡菜单 -->
         <button
+          ref="navTrigger"
           class="burger"
           :aria-expanded="navOpen"
           :aria-label="i18n.t('a11y.menu')"
           aria-controls="site-nav"
           type="button"
-          @click="navOpen = !navOpen"
+          @click="toggleNav"
         >
           <span /><span />
         </button>
@@ -251,7 +259,7 @@ function selectLang(lang) {
   display: flex;
   align-items: center;
   gap: 36px;
-  height: 76px;
+  height: var(--header-height);
 }
 .brand {
   display: flex;
@@ -424,8 +432,12 @@ function selectLang(lang) {
   border-color: var(--rule-strong);
   color: var(--ink);
 }
-.globe-icon {
-  color: var(--ink-3);
+.lang-icon {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  background: var(--ink-3);
+  mask: url('../assets/language-switch.svg') center / contain no-repeat;
 }
 .lang-text {
   font-size: 13px;
@@ -461,18 +473,48 @@ function selectLang(lang) {
 }
 
 @media (max-width: 860px) {
+  .header {
+    background: var(--paper);
+    box-shadow: 0 1px 0 var(--rule);
+  }
   .bar {
-    gap: 16px;
+    gap: 10px;
+  }
+  .brand {
+    min-height: var(--tap-size);
+    gap: 8px;
+  }
+  .brand img {
+    width: 32px;
+    height: 32px;
+  }
+  .word {
+    font-size: 25px;
+  }
+  .right {
+    gap: 6px;
+  }
+  .lang-btn,
+  .dropdown-item {
+    min-height: var(--tap-size);
   }
   .burger {
     display: flex;
+    width: var(--tap-size);
+    height: var(--tap-size);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    padding-inline: 11px;
+  }
+  .burger[aria-expanded='true'] {
+    background: var(--paper-2);
   }
   .nav {
     position: absolute;
-    top: 76px;
+    top: 100%;
     left: 0;
     right: 0;
-    max-height: calc(100dvh - 76px);
+    max-height: calc(100dvh - var(--header-height));
     overflow-y: auto;
     flex-direction: column;
     align-items: flex-start;
@@ -486,6 +528,7 @@ function selectLang(lang) {
     display: flex;
   }
   .nav-link {
+    min-height: var(--tap-size);
     padding: 10px 0;
     font-size: 16px;
     width: 100%;
@@ -504,11 +547,6 @@ function selectLang(lang) {
     border: none;
     background: var(--paper-2);
     margin-top: 4px;
-  }
-}
-@media (max-width: 420px) {
-  .word {
-    display: none;
   }
 }
 

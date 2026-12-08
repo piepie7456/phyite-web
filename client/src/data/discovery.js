@@ -1,8 +1,8 @@
 export const discoveryTopics = [
   {
-    id: 'cosmos',
+    id: 'space',
     name: '宇宙',
-    en: 'Cosmos',
+    en: 'Space',
     color: 'var(--chemistry)',
     description: '浏览八大行星，学习如何观测夜空，回顾人类载人航天的重要时刻。',
     descriptionEn: 'Explore the eight planets, learn to observe the night sky, and revisit milestones in human spaceflight.',

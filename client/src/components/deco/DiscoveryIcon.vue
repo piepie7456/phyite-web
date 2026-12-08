@@ -1,5 +1,13 @@
 <script setup>
+import space from '/icons/discovery/cosmos.svg?raw';
+import ecology from '/icons/discovery/ecology.svg?raw';
+import geology from '/icons/discovery/geology.svg?raw';
+import ocean from '/icons/discovery/ocean.svg?raw';
+
 defineProps({ topic: { type: Object, required: true } });
+
+const icons = { space, ecology, geology, ocean };
+const iconMask = (id) => `url("data:image/svg+xml,${encodeURIComponent(icons[id])}")`;
 </script>
 
 <template>
@@ -7,7 +15,7 @@ defineProps({ topic: { type: Object, required: true } });
     class="discovery-icon"
     :style="{
       '--topic-color': topic.color,
-      '--topic-icon': `url('/icons/discovery/${topic.id}.svg')`,
+      '--topic-icon': iconMask(topic.id),
     }"
     aria-hidden="true"
   />

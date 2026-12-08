@@ -44,7 +44,7 @@ watchEffect(() => {
         </nav>
         <h1>
           <span class="roman">{{ stage.roman }}</span>
-          {{ i18n.isEn ? stage.en : stage.name }}<span class="s">{{ sName(subject) }}</span>
+          <span>{{ i18n.isEn ? stage.en : stage.name }}{{ i18n.isEn ? ' ' : '' }}<span class="s">{{ sName(subject) }}</span></span>
         </h1>
         <p class="sub">
           <i>{{ i18n.isEn ? `${stage.en} · ${subject.en}` : `${subject.en} · ${stage.en}` }}</i>
@@ -104,6 +104,10 @@ h1 .roman {
   font-weight: 500;
   color: var(--gold);
 }
+h1 > span:last-child {
+  display: flex;
+  gap: 18px;
+}
 h1 .s {
   color: var(--c);
 }
@@ -142,6 +146,53 @@ h1 .s {
 .switch a.on {
   background: var(--k);
   color: var(--paper);
+}
+
+@media (max-width: 760px) {
+  .head {
+    padding-block: 16px 20px;
+    margin-bottom: 18px;
+  }
+  .crumb {
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0 8px;
+  }
+  .crumb a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap-size);
+  }
+  h1 {
+    gap: 10px;
+    margin-top: 6px;
+    font-size: clamp(30px, 7.2vw, 44px);
+    overflow-wrap: anywhere;
+  }
+  h1 > span:last-child {
+    display: block;
+  }
+  .switch {
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 16px;
+  }
+  .switch > div {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    border-radius: 8px;
+  }
+  .switch a {
+    display: grid;
+    place-items: center;
+    min-height: var(--tap-size);
+    padding: 4px 2px;
+    border-radius: var(--radius);
+    font-size: 13px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
 }
 
 </style>

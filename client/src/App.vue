@@ -8,9 +8,9 @@ import { applyRouteMeta } from '@/utils/seo';
 
 const route = useRoute();
 const i18n = useI18n();
-const isCosmos = computed(() => route.name === 'discovery-cosmos');
-const isSolarViewer = computed(() => route.name === 'cosmos-solar-viewer');
-const isCosmosTheme = computed(() => isCosmos.value || isSolarViewer.value);
+const isCosmos = computed(() => route.name === 'discovery-space');
+const isSolarViewer = computed(() => route.name === 'space-solar-viewer');
+const isCosmosTheme = computed(() => isCosmos.value || isSolarViewer.value || ['space-planets', 'space-how-it-works', 'space-navigation', 'space-gallery', 'space-apollo-11'].includes(route.name));
 const CosmosFooter = defineAsyncComponent(() => import('@/components/CosmosFooter.vue'));
 
 // 语言切换时，用路由 meta 刷新标题与描述（自设元信息的页面由其 watchEffect 处理）

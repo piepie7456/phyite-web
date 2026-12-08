@@ -31,7 +31,24 @@
   td { text-align: right; padding: 2px 0; border-bottom: 1px dashed var(--rule); font-weight: 600; }
   td:first-child { font-weight: 400; }
   .hint { margin-top: 12px; font-size: 12px; color: var(--ink3); }
-  @media (max-width: 700px) { body { grid-template-columns: 1fr; grid-template-rows: 54vh auto; } aside { border-left: 0; border-top: 1px solid var(--rule); } }
+  @media (max-width: 700px) {
+    body {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: clamp(160px, 43vh, 340px) minmax(0, 1fr);
+      grid-template-rows: clamp(160px, 43svh, 340px) minmax(0, 1fr);
+    }
+    aside {
+      padding: 14px 16px 20px;
+      border-left: 0;
+      border-top: 1px solid var(--rule);
+      overflow-wrap: anywhere;
+    }
+  }
+  @media (max-width: 700px), (pointer: coarse) {
+    aside :is(button, select) { min-height: 44px; }
+    aside select { font-size: 16px; }
+    aside input[type=range] { min-height: 36px; margin-inline: 0; }
+  }
   @media (prefers-reduced-motion: reduce) {
     * { animation: none !important; transition: none !important; }
   }
@@ -143,8 +160,10 @@
     if (lab) { ctx.font = 'italic 16px "Cormorant Garamond", Georgia, serif'; ctx.fillText(lab, x1 + 5, y1 - 5); }
   }
   function draw() {
+    if (W <= 90 || H <= 90) return;
     if (!view) fit();
     const { sc } = view, ox = 50, oy = H - 44;
+    const compact = W < 360;
     const X = (x) => ox + x * sc, Y = (y) => oy - y * sc;
     ctx.clearRect(0, 0, W, H);
     ctx.strokeStyle = 'rgba(45,91,138,.07)'; ctx.lineWidth = 1;
@@ -156,7 +175,7 @@
     const nice = [1, 2, 5, 10, 20, 50, 100, 200]; const tick = nice.find((n) => n * sc >= 60) || 200;
     ctx.fillStyle = '#7d8191'; ctx.font = '12px "Cormorant Garamond", Georgia, serif'; ctx.lineWidth = 1; ctx.strokeStyle = '#7d8191';
     for (let m = 0; X(m) < W - 10; m += tick) { ctx.beginPath(); ctx.moveTo(X(m), oy); ctx.lineTo(X(m), oy + 5); ctx.stroke(); ctx.fillText(m + ' m', X(m) - 8, oy + 18); }
-    for (let m = tick; Y(m) > 10; m += tick) { ctx.beginPath(); ctx.moveTo(ox, Y(m)); ctx.lineTo(ox - 5, Y(m)); ctx.stroke(); ctx.fillText(m + '', ox - 26, Y(m) + 4); }
+    for (let m = tick; Y(m) > (compact ? 49 : 10); m += tick) { ctx.beginPath(); ctx.moveTo(ox, Y(m)); ctx.lineTo(ox - 5, Y(m)); ctx.stroke(); ctx.fillText(m + '', ox - 26, Y(m) + 4); }
     // 发射平台
     if (P.h0 > 0) { ctx.fillStyle = '#c9c2b0'; ctx.fillRect(ox - 26, Y(P.h0), 26, P.h0 * sc); ctx.strokeStyle = '#1e2638'; ctx.strokeRect(ox - 26, Y(P.h0), 26, P.h0 * sc); }
     // 保留的上一条轨迹
@@ -186,7 +205,15 @@
     const g = ctx.createRadialGradient(bx - 3, by - 3, 1, bx, by, 9); g.addColorStop(0, '#4f7fb0'); g.addColorStop(1, '#2d5b8a');
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bx, by, 8, 0, 7); ctx.fill();
     ctx.fillStyle = '#1e2638'; ctx.font = '14px "Noto Sans SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText(`t = ${T.toFixed(2)} s　vₓ = ${s.vx.toFixed(1)}　v_y = ${s.vy.toFixed(1)} m/s　|v| = ${Math.hypot(s.vx, s.vy).toFixed(1)} m/s`, 16, 26);
+    const time = `t = ${T.toFixed(2)} s`;
+    const speed = `|v| = ${Math.hypot(s.vx, s.vy).toFixed(1)} m/s`;
+    const components = `vₓ = ${s.vx.toFixed(1)}　v_y = ${s.vy.toFixed(1)} m/s`;
+    if (compact) {
+      ctx.fillText(`${time}　${speed}`, 16, 22);
+      ctx.fillText(components, 16, 42);
+    } else {
+      ctx.fillText(`${time}　${components}　${speed}`, 16, 26);
+    }
     if (flying || range > 0) { $('mR').textContent = range.toFixed(2) + ' m'; $('mH').textContent = maxH.toFixed(2) + ' m'; $('mT').textContent = T.toFixed(2) + ' s'; }
   }
   function syncPlay() { $('play').textContent = running ? '暂停' : '继续'; $('play').setAttribute('aria-pressed', String(running)); }

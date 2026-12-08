@@ -8,10 +8,28 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { subjectById, stageById } from '@/data/taxonomy';
 import { findAnimation } from '@/data/catalog';
+import { earthset } from '@/data/cosmos-hero';
 import { discoveryTopics } from '@/data/discovery';
 import { useI18n } from '@/stores/i18n';
 import { applyRouteMeta } from '@/utils/seo';
 import HomeView from '@/views/HomeView.vue';
+
+let earthsetPreload;
+
+function preloadEarthset() {
+  if (earthsetPreload) return;
+  const link = document.createElement('link');
+  if (!('imageSrcset' in link)) return;
+
+  // 与首图使用相同的候选，让浏览器在加载路由组件时开始请求图片。
+  link.rel = 'preload';
+  link.as = 'image';
+  link.fetchPriority = 'high';
+  link.imageSrcset = earthset.srcset;
+  link.imageSizes = earthset.sizes;
+  document.head.append(link);
+  earthsetPreload = link;
+}
 
 const router = createRouter({
   history: createWebHistory(),
@@ -47,10 +65,11 @@ const router = createRouter({
     ...discoveryTopics.map((topic) => ({
       path: `/discover/${topic.id}`,
       name: `discovery-${topic.id}`,
-      component: topic.id === 'cosmos'
+      component: topic.id === 'space'
         ? () => import('@/views/CosmosView.vue')
         : () => import('@/views/DiscoveryView.vue'),
-      props: topic.id === 'cosmos' ? false : { topic },
+      beforeEnter: topic.id === 'space' ? preloadEarthset : undefined,
+      props: topic.id === 'space' ? false : { topic },
       meta: {
         discovery: true,
         title: topic.name,
@@ -60,18 +79,78 @@ const router = createRouter({
       },
     })),
     {
-      path: '/discover/cosmos/solar-system',
-      redirect: { name: 'discovery-cosmos', hash: '#cosmos-solar-system' },
+      path: '/discover/space/solar-system',
+      redirect: { name: 'discovery-space', hash: '#space-solar-system' },
     },
     {
-      path: '/discover/cosmos/solar-system/viewer',
-      name: 'cosmos-solar-viewer',
+      path: '/discover/space/solar-system/viewer',
+      name: 'space-solar-viewer',
       component: () => import('@/views/SolarSystemViewer.vue'),
       meta: {
         discovery: true,
         title: '三维太阳系',
         titleEn: '3D Solar System',
         noindex: true,
+      },
+    },
+    {
+      path: '/discover/space/solar-system/planets',
+      name: 'space-planets',
+      component: () => import('@/views/SolarBodiesView.vue'),
+      meta: {
+        discovery: true,
+        title: '太阳系中的星球',
+        titleEn: 'Worlds of the Solar System',
+        description: '认识太阳、八大行星和五颗矮行星，比较它们的大小与轨道位置。',
+        descriptionEn: 'Meet the Sun, eight planets and five dwarf planets, and compare their sizes and distances.',
+      },
+    },
+    {
+      path: '/discover/space/solar-system/how-it-works',
+      name: 'space-how-it-works',
+      component: () => import('@/views/SolarHistoryView.vue'),
+      meta: {
+        discovery: true,
+        title: '太阳系如何运作',
+        titleEn: 'How the Solar System Works',
+        description: '从中心火、地心说和第谷体系，到日心说、开普勒三定律与牛顿万有引力。',
+        descriptionEn: 'Follow the history of planetary motion from early models to Kepler’s laws, Newtonian gravity and the evidence for Earth’s orbit.',
+      },
+    },
+    {
+      path: '/discover/space/apollo-11',
+      name: 'space-apollo-11',
+      component: () => import('@/views/ApolloMissionView.vue'),
+      meta: {
+        discovery: true,
+        title: '阿波罗 11 号：第一次踏上另一个世界',
+        titleEn: 'Apollo 11: The First Step onto Another World',
+        description: '1969 年 7 月，阿姆斯特朗与奥尔德林在月面留下脚印，柯林斯在轨道上等待。从发射、登月到返回，按时间线讲述阿波罗 11 号的八天。',
+        descriptionEn: 'In July 1969, Armstrong and Aldrin left footprints on the Moon while Collins waited in lunar orbit. Follow Apollo 11 from launch and landing to the splashdown eight days later.',
+      },
+    },
+    {
+      path: '/discover/space/navigation',
+      name: 'space-navigation',
+      component: () => import('@/views/SpaceNavigationView.vue'),
+      meta: {
+        discovery: true,
+        title: '宇宙航行如何导航',
+        titleEn: 'How Spacecraft Navigate',
+        description: '从无线电测距到恒星视差与脉冲星定位，了解飞船如何在太阳系内跟踪航线，以及星际航行可以采用哪些自主导航策略。',
+        descriptionEn: 'Explore radio ranging, stellar parallax and pulsar navigation, from tracking spacecraft in the solar system to autonomous navigation between stars.',
+      },
+    },
+    {
+      path: '/discover/space/gallery',
+      name: 'space-gallery',
+      component: () => import('@/views/SpaceGalleryView.vue'),
+      meta: {
+        discovery: true,
+        title: '星空画廊',
+        titleEn: 'Space Gallery',
+        description: '浏览哈勃拍摄的六座星系和 N44 超级气泡，并查看 NASA 原始图源。',
+        descriptionEn: 'Browse Hubble’s images of six galaxies and the N44 superbubble with their original NASA sources.',
       },
     },
     {
@@ -93,17 +172,24 @@ const router = createRouter({
       },
     },
   ],
-  scrollBehavior: (to, _from, saved) => {
+  scrollBehavior: (to, from, saved) => {
     if (saved) return saved;
+    if (to.name === 'explore' && from.name === 'explore' && to.hash === from.hash) return false;
     if (to.hash) {
       const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      return { el: to.hash, behavior: reduce ? 'auto' : 'smooth' };
+      const el = document.getElementById(to.hash.slice(1));
+      const top = el ? Number.parseFloat(getComputedStyle(el).scrollMarginTop) || 0 : 0;
+      return { el: el ?? to.hash, top, behavior: reduce ? 'auto' : 'smooth' };
     }
     return { top: 0 };
   },
 });
 
 router.afterEach((to) => {
+  if (to.name !== 'discovery-space' && earthsetPreload) {
+    earthsetPreload.remove();
+    earthsetPreload = undefined;
+  }
   applyRouteMeta(to.meta, to.path, useI18n().isEn);
 });
 

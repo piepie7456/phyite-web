@@ -15,6 +15,8 @@ const tagOf = (a) => localized(a, i18n.isEn).tags;
 const q = ref('');
 const tag = ref(null);
 const onlyReady = ref(false);
+const filtersOpen = ref(false);
+const extraFilterCount = computed(() => Number(Boolean(tag.value)) + Number(onlyReady.value));
 
 const tags = computed(() => [...new Set(props.items.flatMap(tagOf))]);
 
@@ -62,16 +64,24 @@ function clearFilters() {
         <input v-model="q" type="search" autocomplete="off" spellcheck="false" :placeholder="i18n.t('collection.searchPlaceholder')" :aria-label="i18n.t('collection.searchPlaceholder')" />
       </label>
 
-      <h2 class="filters-title">{{ i18n.t('collection.tags') }}</h2>
-      <div class="tags">
-        <button type="button" :class="{ on: !tag }" :aria-pressed="!tag" @click="tag = null">{{ i18n.t('collection.all') }}</button>
-        <button v-for="t in tags" :key="t" type="button" :class="{ on: tag === t }" :aria-pressed="tag === t" @click="tag = tag === t ? null : t">#{{ t }}</button>
-      </div>
+      <button class="filter-toggle" type="button" :aria-expanded="filtersOpen" aria-controls="result-filters" @click="filtersOpen = !filtersOpen">
+        {{ i18n.t('collection.filters') }}<span v-if="extraFilterCount">({{ extraFilterCount }})</span>
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+          <path d="m2 4 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" />
+        </svg>
+      </button>
+      <div id="result-filters" class="filter-options" :class="{ open: filtersOpen }">
+        <h2 class="filters-title">{{ i18n.t('collection.tags') }}</h2>
+        <div class="tags">
+          <button type="button" :class="{ on: !tag }" :aria-pressed="!tag" @click="tag = null">{{ i18n.t('collection.all') }}</button>
+          <button v-for="t in tags" :key="t" type="button" :class="{ on: tag === t }" :aria-pressed="tag === t" @click="tag = tag === t ? null : t">#{{ t }}</button>
+        </div>
 
-      <label class="check">
-        <input v-model="onlyReady" type="checkbox" />
-        <span>{{ i18n.t('collection.onlyReady') }}</span>
-      </label>
+        <label class="check">
+          <input v-model="onlyReady" type="checkbox" />
+          <span>{{ i18n.t('collection.onlyReady') }}</span>
+        </label>
+      </div>
 
       <button v-if="q || tag || onlyReady" class="clear" type="button" @click="clearFilters">{{ i18n.t('collection.clear') }} ×</button>
     </aside>
@@ -127,6 +137,9 @@ function clearFilters() {
   outline: 0;
   background: none;
   font-size: 14px;
+}
+.filter-toggle {
+  display: none;
 }
 .filters-title {
   margin: 28px 0 12px;
@@ -221,6 +234,64 @@ function clearFilters() {
   }
   .filters {
     position: static;
+  }
+}
+@media (max-width: 760px) {
+  .layout {
+    gap: 14px;
+  }
+  .search {
+    height: 48px;
+  }
+  .search input {
+    font-size: 16px;
+  }
+  .filter-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: var(--tap-size);
+    margin-top: 6px;
+    padding: 0 12px;
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius);
+    background: var(--card);
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .filter-toggle[aria-expanded='true'] svg {
+    rotate: 180deg;
+  }
+  .filter-options:not(.open) {
+    display: none;
+  }
+  .filter-options {
+    margin-top: 8px;
+    padding: 12px 12px 4px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    background: var(--card);
+  }
+  .filters-title {
+    margin: 0 0 8px;
+  }
+  .tags button,
+  .check,
+  .clear {
+    min-height: var(--tap-size);
+  }
+  .check,
+  .clear {
+    margin-top: 8px;
+  }
+  .clear {
+    padding-inline: 12px;
+  }
+  .count {
+    margin-bottom: 10px;
+  }
+  .grid {
+    gap: 14px;
   }
 }
 </style>

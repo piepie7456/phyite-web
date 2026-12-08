@@ -12,6 +12,7 @@ const props = defineProps({
   showPath: Boolean,
   /** 沿用首页学科卡片的纸卡样式和简化插图。 */
   framed: Boolean,
+  typeset: { type: Boolean, default: true },
 });
 const subject = computed(() => subjectById[props.item.subject]);
 const stage = computed(() => stageById[props.item.stage]);
@@ -39,8 +40,8 @@ const view = computed(() => localized(props.item, i18n.isEn));
         <span class="sub">{{ localName(subject, i18n.isEn) }}</span>
         <span v-if="showPath"> · {{ i18n.isEn ? stage.en : stage.name }}</span>
       </div>
-      <h3><MathText :text="view.title" /></h3>
-      <p><MathText :text="view.summary" /></p>
+      <h3><MathText :text="view.title" :typeset="typeset" /></h3>
+      <p><MathText :text="view.summary" :typeset="typeset" /></p>
       <div class="tags">
         <span v-for="t in view.tags" :key="t">#{{ t }}</span>
       </div>
@@ -202,5 +203,60 @@ p {
   padding-top: 6px;
   font-size: 12px;
   color: var(--ink-3);
+}
+@media (max-width: 560px) {
+  .anim-card,
+  .anim-card.framed {
+    display: grid;
+    grid-template-columns: clamp(66px, 22vw, 108px) minmax(0, 1fr);
+  }
+  .anim-card.framed::before {
+    display: none;
+  }
+  .cover {
+    aspect-ratio: auto;
+    grid-template-rows: 1fr auto;
+    gap: 6px;
+    padding: 12px 8px;
+    border-bottom: 0;
+    border-inline-end: 1px solid var(--rule);
+  }
+  .glyph {
+    width: 100%;
+  }
+  .play,
+  .stamp {
+    position: static;
+  }
+  .play {
+    width: 28px;
+    height: 28px;
+    transform: none;
+  }
+  .play svg {
+    width: 16px;
+  }
+  .stamp {
+    padding: 2px 3px;
+    text-align: center;
+    letter-spacing: 0;
+    rotate: none;
+  }
+  .body,
+  .anim-card.framed .body {
+    gap: 5px;
+    padding: 12px;
+    overflow-wrap: anywhere;
+  }
+  .anim-card.framed h3 {
+    font-size: 17px;
+  }
+  .anim-card.framed .body > p {
+    font-size: 14px;
+  }
+  .tags {
+    gap: 2px 8px;
+    padding-top: 2px;
+  }
 }
 </style>

@@ -16,8 +16,8 @@ const frameSrc = computed(() => {
 <template>
   <section class="viewer" aria-labelledby="solar-viewer-title">
     <header class="viewer-bar">
-      <a class="back" href="/discover/cosmos#cosmos-solar-system">
-        <span aria-hidden="true">←</span> {{ i18n.t('cosmos.solar.backToCosmos') }}
+      <a class="back" href="/discover/space#space-solar-system">
+        <span aria-hidden="true">←</span> {{ i18n.t('cosmos.solar.backToSpace') }}
       </a>
       <h1 id="solar-viewer-title">{{ i18n.t('cosmos.solar.viewerTitle') }}</h1>
     </header>

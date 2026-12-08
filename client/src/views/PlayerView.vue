@@ -21,6 +21,7 @@ const loaded = ref(false);
 const failed = ref(false);
 const attempt = ref(0);
 const sName = (s) => localName(s, i18n.isEn);
+const fullscreenAvailable = document.fullscreenEnabled;
 
 const LOAD_TIMEOUT = 10_000;
 let loadTimer = null;
@@ -137,7 +138,7 @@ watchEffect(() => {
       </div>
       <div class="actions">
         <a :href="item.file" target="_blank" rel="noopener noreferrer" class="btn btn-ghost sm">{{ i18n.t('player.newWindow') }}</a>
-        <button class="btn btn-primary sm" type="button" @click="fullscreen">{{ i18n.t('player.fullscreen') }}</button>
+        <button v-if="fullscreenAvailable" class="btn btn-primary sm" type="button" @click="fullscreen">{{ i18n.t('player.fullscreen') }}</button>
       </div>
     </header>
 
@@ -154,7 +155,7 @@ watchEffect(() => {
            即使动画出错或被篡改，也无法读取主站 DOM、Cookie 或 localStorage -->
       <iframe
         v-if="!failed"
-        :key="attempt"
+        :key="`animation-${attempt}`"
         :src="item.file"
         :title="stripMathForMeta(view.title)"
         sandbox="allow-scripts"
@@ -247,6 +248,9 @@ h1 {
   overflow: hidden;
 }
 .stage-frame:fullscreen {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
   border-radius: 0;
   border: 0;
 }
@@ -309,11 +313,63 @@ iframe {
 }
 @media (max-width: 860px) {
   .grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+    gap: 14px;
   }
   .stage-frame {
     aspect-ratio: auto;
-    height: 78vh;
+    height: clamp(460px, 74vh, 720px);
+    height: clamp(460px, 74svh, 720px);
+    min-height: 0;
+  }
+}
+@media (max-width: 560px) {
+  .player {
+    padding-top: 12px;
+  }
+  .crumb {
+    align-items: center;
+    gap: 0 8px;
+  }
+  .crumb a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap-size);
+  }
+  .title-row {
+    gap: 14px;
+    margin-block: 4px 14px;
+  }
+  .tags {
+    gap: 4px 10px;
+    margin-top: 8px;
+  }
+  .actions {
+    width: 100%;
+    gap: 8px;
+  }
+  .actions .btn {
+    flex: 1 1 auto;
+  }
+  .btn.sm {
+    min-height: var(--tap-size);
+    height: auto;
+    padding: 6px 12px;
+    text-align: center;
+  }
+  .about,
+  .related {
+    margin-top: 36px;
+  }
+  .about p {
+    font-size: 16px;
+    line-height: 1.8;
+  }
+}
+@media (max-width: 1000px) and (max-height: 550px) and (orientation: landscape) {
+  .stage-frame {
+    aspect-ratio: auto;
+    height: max(300px, 85svh);
     min-height: 0;
   }
 }

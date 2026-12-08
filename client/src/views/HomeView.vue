@@ -9,6 +9,8 @@ import AnimationCard from '@/components/AnimationCard.vue';
 
 const i18n = useI18n();
 const root = ref(null);
+const featuredSection = ref(null);
+const typesetFeatured = ref(false);
 const sName = (s) => localName(s, i18n.isEn);
 
 const picks = featured();
@@ -28,6 +30,7 @@ onMounted(() => {
         for (const entry of entries) {
           if (entry.isIntersecting) {
             entry.target.classList.add('is-revealed');
+            if (entry.target === featuredSection.value) typesetFeatured.value = true;
             observer.unobserve(entry.target);
           }
         }
@@ -37,6 +40,7 @@ onMounted(() => {
     elements.forEach((el) => observer.observe(el));
   } else {
     elements.forEach((el) => el.classList.add('is-revealed'));
+    typesetFeatured.value = true;
   }
 });
 
@@ -109,7 +113,7 @@ onBeforeUnmount(() => observer?.disconnect());
     </section>
 
     <!-- ── Featured (下拉动画) ── -->
-    <section class="container block scroll-reveal">
+    <section ref="featuredSection" class="container block scroll-reveal">
       <h2 class="section-label"><b>§ 2</b> {{ i18n.t('home.s2') }}</h2>
       <div class="featured">
         <div
@@ -118,7 +122,7 @@ onBeforeUnmount(() => observer?.disconnect());
           class="stagger-item"
           :style="{ '--item-delay': `${i * 0.1}s` }"
         >
-          <AnimationCard :item="a" show-path framed />
+          <AnimationCard :item="a" :typeset="typesetFeatured" show-path framed />
         </div>
       </div>
     </section>
@@ -205,7 +209,7 @@ onBeforeUnmount(() => observer?.disconnect());
   min-height: min(88vh, 800px);
   display: flex;
   align-items: center;
-  margin-top: -76px;
+  margin-top: calc(-1 * var(--header-height));
   padding: 140px 0 60px;
 }
 .hero-inner {
@@ -331,6 +335,9 @@ onBeforeUnmount(() => observer?.disconnect());
 
 .block {
   margin-top: 100px;
+}
+#subjects {
+  scroll-margin-block-start: calc(var(--header-height) + 18px);
 }
 .block > .section-label {
   margin-bottom: 36px;
@@ -627,12 +634,90 @@ onBeforeUnmount(() => observer?.disconnect());
   }
 }
 @media (max-width: 620px) {
-  .subjects,
+  .hero {
+    min-height: 0;
+    margin-top: 0;
+    padding-block: 38px 34px;
+  }
+  .kicker {
+    margin-bottom: 17px;
+    font-size: 12px;
+    letter-spacing: 0.16em;
+  }
+  .kicker::before {
+    width: 22px;
+    margin-inline-end: 8px;
+  }
+  .title {
+    font-size: clamp(44px, 13.4vw, 80px);
+    line-height: 0.96;
+  }
+  .lede {
+    margin-top: 20px;
+    line-height: 1.7;
+  }
+  .cta {
+    gap: 8px;
+    margin-top: 20px;
+  }
+  .cta .btn {
+    min-height: var(--tap-size);
+    height: auto;
+    padding: 8px 14px;
+    text-align: center;
+    font-size: 14px;
+  }
+  .scroll-hint {
+    display: none;
+  }
+  .fade-up,
+  .scroll-reveal,
+  .stagger-item {
+    opacity: 1;
+    transform: none;
+    animation: none;
+    transition: none;
+  }
+  .block,
+  .quote-section {
+    margin-top: 50px;
+  }
+  #subjects {
+    margin-top: 12px;
+  }
+  .block > .section-label {
+    margin-bottom: 24px;
+  }
+  .subjects {
+    gap: 22px 12px;
+  }
+  .subject {
+    rotate: none;
+    padding: 12px 11px;
+  }
+  .subject::before {
+    top: -9px;
+    width: 50px;
+    height: 15px;
+  }
+  .no {
+    display: none;
+  }
+  .art {
+    width: clamp(53px, 16vw, 86px);
+    margin: 4px auto 9px;
+  }
+  .sname h3 {
+    font-size: clamp(17px, 4.6vw, 24px);
+  }
+  .motto {
+    margin: 6px 0 8px;
+  }
+  .count {
+    padding-top: 7px;
+  }
   .featured {
-    grid-template-columns: minmax(0, 1fr);
-    max-width: 460px;
-    margin: 0 auto;
-    gap: 32px;
+    gap: 22px 12px;
   }
   .wiki-quote {
     gap: 12px;
@@ -640,14 +725,41 @@ onBeforeUnmount(() => observer?.disconnect());
   .quote-mark {
     font-size: 48px;
   }
+  .quote-content cite {
+    flex-wrap: wrap;
+  }
 }
 @media (max-width: 560px) {
-  /* 窄屏保留第二行的错落缩进（随字号缩放到半个小字号），正文与按钮贴齐左边缘 */
+  .featured {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lede br,
+  .hide-sm {
+    display: none;
+  }
+}
+
+@media (max-width: 1000px) and (max-height: 550px) and (orientation: landscape) {
+  .hero {
+    min-height: 0;
+    margin-top: 0;
+    padding-block: 26px;
+  }
+  .title {
+    font-size: clamp(43px, 8vw, 70px);
+  }
+  .kicker {
+    margin-bottom: 14px;
+  }
   .lede,
-  .cta,
+  .cta {
+    margin-top: 16px;
+  }
   .scroll-hint {
-    padding-left: 0;
-    margin-left: 0;
+    display: none;
+  }
+  #subjects {
+    margin-top: 24px;
   }
 }
 

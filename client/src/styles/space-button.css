@@ -1,0 +1,67 @@
+.space-image-credit {
+  padding: 3px 8px;
+  border-inline-start: 3px solid var(--gold);
+  background: rgba(1, 2, 3, .82);
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.space-image-credit:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.space-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  min-height: 48px;
+  padding: 10px 20px;
+  border: 1px solid var(--button-border, var(--rule-strong));
+  background-color: var(--button-fill, rgba(2, 4, 6, .74));
+  color: var(--button-ink, var(--ink));
+  font-size: 14px;
+  font-weight: 700;
+  /* 收线结束后再切回深底，红线两侧的背景在动画内保持一致。 */
+  transition: background-color 0s .24s, border-color 0s .24s, color 0s .24s;
+}
+
+.space-button::after {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: 3px;
+  background: var(--gold);
+  content: '';
+  pointer-events: none;
+  clip-path: inset(0 var(--button-line-inset, 50%));
+  transition: clip-path .24s ease-in-out;
+}
+
+.space-button > [aria-hidden='true'] {
+  flex: none;
+  transition: transform .2s var(--ease);
+}
+
+.space-button:focus-visible {
+  --button-border: var(--ink);
+  --button-fill: var(--ink);
+  --button-ink: var(--paper);
+  --button-line-inset: 0%;
+  transition-delay: 0s;
+}
+
+@media (hover: hover) {
+  .space-button:hover {
+    --button-border: var(--ink);
+    --button-fill: var(--ink);
+    --button-ink: var(--paper);
+    --button-line-inset: 0%;
+    transition-delay: 0s;
+  }
+  .space-button:hover > [aria-hidden='true'] {
+    transform: var(--space-arrow-shift, translateX(3px));
+  }
+}

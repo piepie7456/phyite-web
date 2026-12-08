@@ -4,7 +4,6 @@
  * 低透明度、描线入场、按视差分组的 3 个合成层随鼠标轻微移动，离屏或隐藏时暂停旋转。
  */
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue';
-import MathText from '@/components/MathText.vue';
 import SubjectGlyph from './SubjectGlyph.vue';
 
 const props = defineProps({ variant: { type: String, default: 'hero' } });
@@ -15,8 +14,6 @@ const l1El = ref(null);
 const l2El = ref(null);
 const l3El = ref(null);
 const inView = ref(true);
-// 装饰公式等首屏空闲后再挂载，避免 KaTeX（JS/CSS/字体）与首屏资源抢带宽
-const mathReady = ref(false);
 const tabVisible = ref(typeof document === 'undefined' ? true : !document.hidden);
 const paused = computed(() => !inView.value || !tabVisible.value);
 
@@ -34,6 +31,7 @@ function applyParallax() {
 }
 
 function onMove(e) {
+  if (paused.value) return;
   mx = e.clientX / window.innerWidth - 0.5;
   my = e.clientY / window.innerHeight - 0.5;
   if (!raf) raf = requestAnimationFrame(applyParallax);
@@ -51,8 +49,6 @@ onMounted(() => {
     pointerBound = true;
   }
   document.addEventListener('visibilitychange', onVisibility);
-  const whenIdle = window.requestIdleCallback ?? ((cb) => setTimeout(cb, 400));
-  whenIdle(() => { mathReady.value = true; }, { timeout: 1500 });
   if ('IntersectionObserver' in window && root.value) {
     observer = new IntersectionObserver(
       ([entry]) => {
@@ -85,8 +81,8 @@ onBeforeUnmount(() => {
         <circle class="spin" cx="360" cy="128" r="5" fill="var(--gold)" stroke="none" />
       </svg>
 
-      <div v-if="mathReady && !isPage" class="layer f f3"><MathText text="$i\hbar \frac{\partial \psi}{\partial t} = \hat{H}\psi$" /></div>
-      <div v-if="mathReady && !isPage" class="layer f f6"><MathText text="$E = mc^2$" /></div>
+      <div v-if="!isPage" class="layer f f3">iℏ ∂ψ/∂t = Ĥψ</div>
+      <div v-if="!isPage" class="layer f f6">E = mc<sup>2</sup></div>
 
       <SubjectGlyph v-if="!isPage" subject="biology" class="layer dna draw" />
       <svg v-else class="layer dna draw" viewBox="0 0 80 220" fill="none" stroke="currentColor">
@@ -104,9 +100,9 @@ onBeforeUnmount(() => {
         <path d="M0 80 C60 40 110 40 173 80 S283 120 346 80 S456 40 520 80" stroke-width="1" stroke="var(--math)" style="--len: 600; --delay: .5s" />
       </svg>
 
-      <div v-if="mathReady && !isPage" class="layer f f1"><MathText text="$\nabla \cdot \mathbf{E} = \rho / \varepsilon_0$" /></div>
-      <div v-if="mathReady" class="layer f f4"><MathText text="$PV = nRT$" /></div>
-      <div v-if="mathReady && !isPage" class="layer f f7"><MathText text="$v = \frac{V_{\max}[S]}{K_m + [S]}$" /></div>
+      <div v-if="!isPage" class="layer f f1">∇ · <b>E</b> = ρ/ε<sub>0</sub></div>
+      <div class="layer f f4">PV = nRT</div>
+      <div v-if="!isPage" class="layer f f7">v = V<sub>max</sub>[S]/(K<sub>m</sub> + [S])</div>
     </div>
 
     <div ref="l3El" class="parallax">
@@ -123,8 +119,8 @@ onBeforeUnmount(() => {
         <circle cx="120" cy="120" r="3" fill="currentColor" />
       </svg>
 
-      <div v-if="mathReady" class="layer f f2"><MathText text="$e^{i\pi} + 1 = 0$" /></div>
-      <div v-if="mathReady" class="layer f f5"><MathText text="$\int_a^b f(x)\mathrm{d}x$" /></div>
+      <div class="layer f f2">e<sup>iπ</sup> + 1 = 0</div>
+      <div class="layer f f5">∫<sub>a</sub><sup>b</sup> f(x) dx</div>
 
       <!-- benzene (Kekulé), bottom right -->
       <svg v-if="!isPage" class="layer benzene draw" viewBox="0 0 120 120" fill="none" stroke="currentColor">
@@ -165,7 +161,6 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   transition: transform 0.5s var(--ease);
-  will-change: transform;
 }
 .layer {
   position: absolute;

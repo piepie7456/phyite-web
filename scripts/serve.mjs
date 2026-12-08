@@ -81,8 +81,9 @@ function isSpaRoute(pathname) {
   const clean = pathname.replace(/\/+$/, '') || '/';
   if (clean === '/') return true;
   if (clean === '/explore') return true;
-  if (/^\/discover\/(?:cosmos|geology|ocean|ecology)$/.test(clean)) return true;
-  if (/^\/discover\/cosmos\/solar-system(?:\/viewer)?$/.test(clean)) return true;
+  if (/^\/discover\/(?:space|geology|ocean|ecology)$/.test(clean)) return true;
+  if (/^\/discover\/space\/(?:gallery|navigation|apollo-11)$/.test(clean)) return true;
+  if (/^\/discover\/space\/solar-system(?:\/(?:viewer|planets|how-it-works))?$/.test(clean)) return true;
   const collection = clean.match(/^\/explore\/([^/]+)\/([^/]+)$/);
   if (collection) return SUBJECTS.has(collection[1]) && STAGES.has(collection[2]);
   const player = clean.match(/^\/a\/([^/]+)$/);
@@ -170,7 +171,7 @@ async function handle(req, res) {
   }
 
   // 带扩展名或位于静态资源目录时按文件处理；其余无扩展名路径交给 SPA 路由。
-  const isAsset = /^(assets|fonts|logo|icons|animations|simulations)(?:\/|$)/.test(rel);
+  const isAsset = /^(assets|fonts|logo|icons|images|animations|simulations)(?:\/|$)/.test(rel);
   const isNamed = /\.[a-z0-9]+$/i.test(rel);
 
   let file = INDEX;
@@ -197,14 +198,18 @@ async function handle(req, res) {
   const tag = (coding) =>
     `W/"${info.size.toString(16)}-${Math.floor(info.mtimeMs).toString(16)}${coding ? `-${coding}` : ''}"`;
 
+  let cacheControl = 'no-cache';
+  if (status === 404) {
+    cacheControl = 'no-store';
+  } else if (pathname.startsWith('/assets/') || pathname.endsWith('.woff2')) {
+    cacheControl = 'public, max-age=31536000, immutable';
+  } else if (/^\/(images|icons|logo)\//.test(pathname)) {
+    cacheControl = 'public, max-age=86400';
+  }
+
   const headers = {
     'Content-Type': type,
-    'Cache-Control':
-      status === 404
-        ? 'no-store'
-        : pathname.startsWith('/assets/') || pathname.endsWith('.woff2')
-          ? 'public, max-age=31536000, immutable'
-          : 'no-cache',
+    'Cache-Control': cacheControl,
     Vary: 'Accept-Encoding',
   };
   if (status === 404) headers['X-Robots-Tag'] = 'noindex';
