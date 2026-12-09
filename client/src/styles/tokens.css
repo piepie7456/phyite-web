@@ -16,10 +16,10 @@
   --biology: #3e7e68;
   --gold: #b8913a;
 
-  /* type */
-  --font-display: 'Cormorant Garamond', 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
-  --font-serif-cn: 'Noto Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
-  --font-sans: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  /* 优先使用设备上的中文字体，保留随站托管的 Noto 字体作为回退。 */
+  --font-display: 'Cormorant Garamond', var(--font-serif-cn);
+  --font-serif-cn: 'Songti SC', 'STSong', 'SimSun', 'Noto Serif CJK SC', 'Noto Serif SC', serif;
+  --font-sans: system-ui, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif;
   --font-hand: 'Caveat', 'Kaiti SC', 'STKaiti', 'KaiTi', cursive;
 
   /* layout */

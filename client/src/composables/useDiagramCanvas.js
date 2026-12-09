@@ -22,14 +22,18 @@ export function useDiagramCanvas({ draw, advance, autoplay = () => true }) {
   }
 
   function resize() {
-    const { width, height } = canvas.value.getBoundingClientRect();
+    if (!visible) return;
+    const element = canvas.value;
+    const { width, height } = element.getBoundingClientRect();
     if (!width || !height) return;
+    context ??= element.getContext('2d', { alpha: false });
+    if (!context) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(maxPixels / (width * height)));
     if (size?.w === width && size.h === height && size.dpr === dpr) return;
     size = { w: width, h: height, dpr };
-    canvas.value.width = Math.max(1, Math.round(width * dpr));
-    canvas.value.height = Math.max(1, Math.round(height * dpr));
-    context.setTransform(canvas.value.width / width, 0, 0, canvas.value.height / height, 0, 0);
+    element.width = Math.max(1, Math.round(width * dpr));
+    element.height = Math.max(1, Math.round(height * dpr));
+    context.setTransform(element.width / width, 0, 0, element.height / height, 0, 0);
     render();
   }
 
@@ -67,19 +71,18 @@ export function useDiagramCanvas({ draw, advance, autoplay = () => true }) {
   watch(playing, syncPlayback);
 
   onMounted(() => {
-    context = canvas.value.getContext('2d', { alpha: false });
-    if (!context) return;
-    resize();
     resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(canvas.value);
     if ('IntersectionObserver' in window) {
       intersection = new IntersectionObserver(([entry]) => {
         visible = entry.isIntersecting;
+        if (visible) resize();
         syncPlayback();
       });
       intersection.observe(canvas.value);
     } else {
       visible = true;
+      resize();
     }
     document.addEventListener('visibilitychange', syncPlayback);
     setAutoplay();

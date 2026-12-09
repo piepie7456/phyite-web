@@ -1,7 +1,8 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, ref } from 'vue';
 import AchievementsDiagram from '@/components/AchievementsDiagram.vue';
 import ResponsiveImage from '@/components/ResponsiveImage.vue';
+import { useReadingProgress } from '@/composables/useReadingProgress';
 import { achievementsImages } from '@/data/achievements-images';
 import { chapters, china, closing, hero, sources } from '@/data/achievements';
 import { timelineItems } from '@/data/achievements-timeline';
@@ -10,7 +11,7 @@ import { useI18n } from '@/stores/i18n';
 const i18n = useI18n();
 const t = (key) => i18n.t(`cosmos.ach.${key}`);
 const local = (text) => (i18n.isEn ? text.en : text.zh);
-const progress = ref(0);
+const { progressBar } = useReadingProgress();
 const back = { name: 'discovery-space', hash: '#space-achievements' };
 const figureSizes = '(max-width: 720px) 92vw, min(900px, 64vw)';
 const figure = (key) => {
@@ -34,23 +35,11 @@ const toggleWhy = (item) => {
 const whyId = (item) => `why-${timelineItems.indexOf(item)}`;
 const bigValue = (b) => (i18n.isEn ? b.en : b.value);
 const bigCaption = (b) => (i18n.isEn ? b.enCaption : b.zh);
-
-function onScroll() {
-  const max = document.documentElement.scrollHeight - window.innerHeight;
-  progress.value = max > 0 ? Math.min(1, window.scrollY / max) : 0;
-}
-
-onMounted(() => {
-  window.addEventListener('scroll', onScroll, { passive: true });
-  onScroll();
-});
-
-onBeforeUnmount(() => window.removeEventListener('scroll', onScroll));
 </script>
 
 <template>
   <article class="feature ach">
-    <div class="progress" aria-hidden="true"><span :style="{ transform: `scaleX(${progress})` }" /></div>
+    <div class="progress" aria-hidden="true"><span ref="progressBar" style="transform: scaleX(0)" /></div>
 
     <header class="hero">
       <div class="hero-media">
@@ -136,7 +125,7 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll));
           </button>
         </div>
         <transition-group name="tl" tag="ol" class="timeline">
-          <li v-for="item in visibleItems" :key="item.en" class="tl-item" :class="{ right: visibleItems.indexOf(item) % 2 === 1 }">
+          <li v-for="(item, index) in visibleItems" :key="item.en" class="tl-item" :class="{ right: index % 2 === 1 }">
             <span class="tl-year">{{ item.year }}</span>
             <div class="tl-card">
               <p class="tl-tags">

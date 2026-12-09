@@ -202,18 +202,6 @@ p {
   }
 }
 
-.page-enter-active,
-.page-leave-active {
-  transition: opacity 0.3s var(--ease), transform 0.3s var(--ease);
-}
-.page-enter-from {
-  opacity: 0;
-  transform: translateY(8px);
-}
-.page-leave-to {
-  opacity: 0;
-}
-
 /* KaTeX 数学公式样式调和：继承色彩、微调基线与手稿纸风格契合 */
 .katex {
   font-size: 1.05em;

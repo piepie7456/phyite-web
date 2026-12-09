@@ -1,5 +1,6 @@
 <script setup>
-import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
+import { useDiagramCanvas } from '@/composables/useDiagramCanvas';
 import { useI18n } from '@/stores/i18n';
 import { drawAchievements } from '@/utils/space-achievements-diagrams';
 
@@ -15,97 +16,30 @@ const DEFAULT = { altitude: .25, speed: 1 };
 const i18n = useI18n();
 const t = (key) => i18n.t(`cosmos.ach.${key}`);
 const local = (text) => (i18n.isEn ? text.en : text.zh);
+const value = ref(DEFAULT[props.scene]);
 const altitudeReadout = computed(() => {
   const h = Math.pow(10, value.value * Math.log10(4e8));
   return h < 1000
     ? `${Math.round(h)} ${i18n.isEn ? 'm' : '米'}`
     : `${Math.round(h / 1000).toLocaleString('en-US')} ${i18n.isEn ? 'km' : '公里'}`;
 });
-const canvas = ref(null);
-const playing = ref(false);
-const rate = ref(1);
-const value = ref(DEFAULT[props.scene]);
-let context;
-let visible = false;
-let frameId = 0;
-let lastFrame = null;
-let elapsed = 0;
-let intersection;
-let resizeObserver;
-let size = { w: 640, h: 400, dpr: 1 };
-
-function render() {
-  if (!context) return;
-  drawAchievements(context, props.scene, elapsed, value.value, { w: size.w, h: size.h, dpr: size.dpr, isEn: i18n.isEn });
-}
-
-function resize() {
-  const element = canvas.value;
-  const { width, height } = element.getBoundingClientRect();
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  size = { w: Math.max(1, width), h: Math.max(1, height), dpr };
-  element.width = Math.max(1, Math.round(width * dpr));
-  element.height = Math.max(1, Math.round(height * dpr));
-  context.setTransform(dpr, 0, 0, dpr, 0, 0);
-  render();
-}
-
-function animate(now) {
-  const dt = lastFrame === null ? 0 : Math.min((now - lastFrame) / 1000, .1);
-  lastFrame = now;
-  elapsed += dt * rate.value;
-  value.value = Math.min(1, value.value + dt * rate.value / DURATION[props.scene]);
-  if (value.value >= 1) {
-    value.value = 0;
-  }
-  render();
-  frameId = requestAnimationFrame(animate);
-}
-
-function syncPlayback() {
-  if (playing.value && visible && !document.hidden) {
-    if (!frameId) frameId = requestAnimationFrame(animate);
-  } else {
-    cancelAnimationFrame(frameId);
-    frameId = 0;
-    lastFrame = null;
-  }
-}
+const { canvas, playing, rate, render } = useDiagramCanvas({
+  draw(context, elapsed, size) {
+    drawAchievements(context, props.scene, elapsed, value.value, { ...size, isEn: i18n.isEn });
+  },
+  advance(_, dt) {
+    const next = value.value + dt / DURATION[props.scene];
+    value.value = next < 1 ? next : 0;
+  },
+});
 
 function setValue(event) {
   playing.value = false;
   value.value = Number(event.target.value);
+  render();
 }
 
-watch(playing, syncPlayback);
-watch(value, render);
 watch(() => i18n.isEn, render);
-
-onMounted(() => {
-  context = canvas.value.getContext('2d');
-  if (!context) return;
-  resize();
-  resizeObserver = new ResizeObserver(resize);
-  resizeObserver.observe(canvas.value);
-  if ('IntersectionObserver' in window) {
-    intersection = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-      syncPlayback();
-    });
-    intersection.observe(canvas.value);
-  } else {
-    visible = true;
-  }
-  document.addEventListener('visibilitychange', syncPlayback);
-  playing.value = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-});
-
-onBeforeUnmount(() => {
-  cancelAnimationFrame(frameId);
-  intersection?.disconnect();
-  resizeObserver?.disconnect();
-  document.removeEventListener('visibilitychange', syncPlayback);
-});
 </script>
 
 <template>

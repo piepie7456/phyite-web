@@ -24,9 +24,7 @@ watch(() => i18n.locale, () => {
   <SiteHeader v-if="!isSolarViewer" :class="{ 'cosmos-theme': isCosmosTheme }" />
   <main id="main" tabindex="-1" :class="{ 'cosmos-theme': isCosmosTheme }">
     <RouterView v-slot="{ Component, route: r }">
-      <Transition name="page" mode="out-in">
-        <component :is="Component" :key="r.path" />
-      </Transition>
+      <component :is="Component" :key="r.path" />
     </RouterView>
   </main>
   <CosmosFooter v-if="isCosmos" class="cosmos-theme" />

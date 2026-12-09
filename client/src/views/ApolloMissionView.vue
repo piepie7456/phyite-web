@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import ApolloDiagram from '@/components/ApolloDiagram.vue';
 import ResponsiveImage from '@/components/ResponsiveImage.vue';
+import { useReadingProgress } from '@/composables/useReadingProgress';
 import { chapters, hero, sources } from '@/data/apollo-mission';
 import { plateImage } from '@/data/cosmos';
 import { useI18n } from '@/stores/i18n';
@@ -9,7 +10,7 @@ import { useI18n } from '@/stores/i18n';
 const i18n = useI18n();
 const t = (key) => i18n.t(`cosmos.apollo.${key}`);
 const local = (text) => (i18n.isEn ? text.en : text.zh);
-const progress = ref(0);
+const { progressBar, hasStarted } = useReadingProgress();
 const current = ref('bet');
 const currentChapter = computed(() => chapters.find((c) => c.id === current.value) ?? chapters[0]);
 const diagramLabel = (id) => chapters.find((c) => c.id === id)?.schematicNote ?? { zh: '', en: '' };
@@ -27,14 +28,7 @@ const plate = (name, width = 1280, height = 1280) => plateImage(`/images/cosmos/
 const plateSizes = 'auto, min(92vw, 900px)';
 let chapterObserver;
 
-function onScroll() {
-  const max = document.documentElement.scrollHeight - window.innerHeight;
-  progress.value = max > 0 ? Math.min(1, window.scrollY / max) : 0;
-}
-
 onMounted(() => {
-  window.addEventListener('scroll', onScroll, { passive: true });
-  onScroll();
   chapterObserver = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       if (entry.isIntersecting) current.value = entry.target.id;
@@ -43,16 +37,13 @@ onMounted(() => {
   document.querySelectorAll('.chapter[id]').forEach((el) => chapterObserver.observe(el));
 });
 
-onBeforeUnmount(() => {
-  window.removeEventListener('scroll', onScroll);
-  chapterObserver?.disconnect();
-});
+onBeforeUnmount(() => chapterObserver?.disconnect());
 </script>
 
 <template>
   <article class="feature apollo">
-    <div class="progress" aria-hidden="true"><span :style="{ transform: `scaleX(${progress})` }" /></div>
-    <p class="chapter-indicator" :class="{ shown: progress > .02 }">
+    <div class="progress" aria-hidden="true"><span ref="progressBar" style="transform: scaleX(0)" /></div>
+    <p class="chapter-indicator" :class="{ shown: hasStarted }">
       <span>{{ currentChapter.numeral[i18n.isEn ? 'en' : 'zh'] }}</span>
       {{ local(currentChapter.title) }}
     </p>

@@ -6,6 +6,7 @@ import PeriodExplorer from '@/components/PeriodExplorer.vue';
 import ResponsiveImage from '@/components/ResponsiveImage.vue';
 import SolarHistoryDiagram from '@/components/SolarHistoryDiagram.vue';
 import SolarHistorySteps from '@/components/SolarHistorySteps.vue';
+import { useReadingProgress } from '@/composables/useReadingProgress';
 import { plateImage, solarSystemGuideImage } from '@/data/cosmos';
 import { aristarchus, conclusion, evidence, gravitation, hero, historyImages, kepler, mars, models, modelsIntro, puzzle, sources } from '@/data/solar-history';
 import { useI18n } from '@/stores/i18n';
@@ -22,19 +23,12 @@ const plate = (key) => {
 };
 const numerals = { zh: ['一', '二', '三', '四', '五', '六', '七'], en: ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'] };
 const numeral = (index) => numerals[i18n.isEn ? 'en' : 'zh'][index];
-const progress = ref(0);
+const { progressBar } = useReadingProgress();
 const current = ref('puzzle');
 const currentIndex = computed(() => chapters.indexOf(current.value));
 let chapterObserver;
 
-function onScroll() {
-  const max = document.documentElement.scrollHeight - window.innerHeight;
-  progress.value = max > 0 ? Math.min(1, window.scrollY / max) : 0;
-}
-
 onMounted(() => {
-  window.addEventListener('scroll', onScroll, { passive: true });
-  onScroll();
   chapterObserver = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       if (entry.isIntersecting) current.value = entry.target.id;
@@ -43,15 +37,12 @@ onMounted(() => {
   document.querySelectorAll('.chapter[id]').forEach((el) => chapterObserver.observe(el));
 });
 
-onBeforeUnmount(() => {
-  window.removeEventListener('scroll', onScroll);
-  chapterObserver?.disconnect();
-});
+onBeforeUnmount(() => chapterObserver?.disconnect());
 </script>
 
 <template>
   <article class="feature">
-    <div class="progress" aria-hidden="true"><span :style="{ transform: `scaleX(${progress})` }" /></div>
+    <div class="progress" aria-hidden="true"><span ref="progressBar" style="transform: scaleX(0)" /></div>
     <p class="chapter-indicator" aria-live="off" :class="{ shown: currentIndex > 0 }">
       <span>{{ numeral(currentIndex) }}</span>
       {{ t(`chapter.${current}.title`) }}
