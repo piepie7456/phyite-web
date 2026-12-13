@@ -6,6 +6,8 @@ import { discoveryTopics } from '@/data/discovery';
 import { localName } from '@/data/taxonomy';
 import { useI18n } from '@/stores/i18n';
 
+defineProps({ cosmos: Boolean });
+
 const i18n = useI18n();
 const route = useRoute();
 
@@ -114,8 +116,11 @@ function selectLang(lang) {
     <div class="container bar">
       <!-- 品牌 Logo 点击回首页 -->
       <RouterLink to="/" class="brand" :aria-label="`PhyitE ${i18n.t('nav.home')}`">
-        <img src="/logo/phyite-mark.svg" alt="" width="40" height="40" />
-        <span class="word">Phy<em>it</em>E</span>
+        <img v-if="cosmos" class="cosmos-logo" src="/logo/phyite-logo-cosmos.svg" alt="" width="455" height="164" />
+        <template v-else>
+          <img src="/logo/phyite-mark.svg" alt="" width="40" height="40" />
+          <span class="word">Phy<em>it</em>E</span>
+        </template>
       </RouterLink>
 
       <!-- 主导航 -->
@@ -245,15 +250,36 @@ function selectLang(lang) {
   box-shadow: 0 1px 0 var(--rule);
 }
 .header.cosmos-theme {
-  background: var(--paper);
-  box-shadow: 0 1px 0 var(--rule);
+  background: rgba(4, 9, 15, .92);
+  box-shadow: 0 1px 0 rgba(220, 235, 255, .14);
 }
 .header.cosmos-theme.scrolled {
-  background: #020406;
+  background: rgba(4, 9, 15, .92);
 }
-.header.cosmos-theme .brand img {
-  border-radius: 50%;
-  background: #f4efe4;
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .header.cosmos-theme,
+  .header.cosmos-theme.scrolled {
+    background: rgba(5, 11, 19, .48);
+    -webkit-backdrop-filter: blur(14px) saturate(130%);
+    backdrop-filter: blur(14px) saturate(130%);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .header.cosmos-theme,
+  .header.cosmos-theme.scrolled {
+    background: #080e16;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+.header.cosmos-theme .brand .cosmos-logo {
+  width: 132px;
+  height: auto;
+}
+.header.cosmos-theme .nav-link,
+.header.cosmos-theme .lang-btn {
+  color: #dce6f2;
+  text-shadow: 0 1px 5px rgba(0, 0, 0, .65);
 }
 .bar {
   display: flex;
@@ -487,6 +513,10 @@ function selectLang(lang) {
   .brand img {
     width: 32px;
     height: 32px;
+  }
+  .header.cosmos-theme .brand .cosmos-logo {
+    width: 112px;
+    height: auto;
   }
   .word {
     font-size: 25px;

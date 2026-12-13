@@ -21,9 +21,9 @@ const sources = [
   <article class="navigation-page">
     <header class="container introduction">
       <div>
-        <a class="back" href="/discover/space#space-observations">
+        <RouterLink class="back" to="/discover/space#space-observations">
           <span aria-hidden="true">←</span> {{ i18n.t('cosmos.skyTitle') }}
-        </a>
+        </RouterLink>
         <h1>{{ i18n.t('cosmos.sky.navigation.title') }}</h1>
         <p class="lead">{{ copy.intro }}</p>
         <nav class="contents" :aria-label="i18n.t('cosmos.history.contents')">
@@ -185,7 +185,7 @@ h3 {
   margin-block-start: 15px;
 }
 .contents a {
-  border-block-start: 1px solid var(--rule-strong);
+  border-block-end: 1px solid var(--rule-strong);
 }
 .back, .contents a, figcaption, .sources {
   color: var(--ink-2);
@@ -369,5 +369,20 @@ dd {
     justify-content: space-between;
     gap: 2px 12px;
   }
+}
+@media (max-width: 600px) {
+  .contents {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 18px;
+  }
+  .contents a {
+    justify-content: space-between;
+    color: var(--physics);
+    padding-block: 8px;
+    line-height: 1.45;
+  }
+  .contents a::after { content: '↓'; }
+  h1 { line-height: 1.22; }
 }
 </style>

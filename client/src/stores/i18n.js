@@ -8,7 +8,7 @@ import { ref, computed } from 'vue';
 
 const STORAGE_KEY = 'phyite_locale';
 
-const messages = {
+export const messages = {
   zh: {
     a11y: {
       skip: '跳到主要内容',
@@ -56,9 +56,9 @@ const messages = {
       sky: {
         solarSystem: {
           title: '太阳系如何运作',
-          description: '从中心火和地心说，到日心说与万有引力。看看人们如何用观测和定律解释行星的运动。',
+          description: '为什么日心说没有立刻被接受？从火星逆行到恒星视差，看看哪些观测能区分地心说、日心说和第谷体系。',
           alt: '太阳、八大行星和轨道的示意图',
-          link: '阅读太阳系专题',
+          link: '演示行星运动',
         },
         navigation: {
           title: '宇宙航行如何导航',
@@ -229,7 +229,7 @@ const messages = {
       },
     },
     home: {
-      kicker: 'PhyitE · 理科交互可视化图书馆',
+      kicker: '理科交互可视化图书馆',
       note: '真的吗？',
       lede1: '当公式能被拖动，定律就不再遥远。',
       lede2: '数学、物理、化学、生物 —— 从初中到大学，用交互动画看懂每一个概念。',
@@ -335,9 +335,9 @@ const messages = {
       sky: {
         solarSystem: {
           title: 'How the Solar System Works',
-          description: 'From the central fire and geocentrism to heliocentrism and gravity, follow the observations and laws that explain planetary motion.',
+          description: 'Why was heliocentrism slow to win acceptance? Test three models against the motions of Mars, Venus and the stars.',
           alt: 'Illustration of the Sun, eight planets and their orbits',
-          link: 'Read the solar system guide',
+          link: 'Explore planetary motion',
         },
         navigation: {
           title: 'How Spacecraft Navigate',
@@ -506,7 +506,7 @@ const messages = {
       },
     },
     home: {
-      kicker: 'PhyitE · Interactive Science Visualization Library',
+      kicker: 'Interactive Science Visualization Library',
       note: 'Really?',
       lede1: 'When formulas can be dragged, laws are no longer distant.',
       lede2: 'Mathematics, physics, chemistry and biology — from junior high to university, understand every concept through interactive animations.',

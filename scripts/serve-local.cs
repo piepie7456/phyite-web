@@ -137,8 +137,10 @@ public sealed class PhyiteLocalServer : IDisposable
 
     private static string SecurityPolicy(string path)
     {
-        if (path.StartsWith("/animations/", StringComparison.OrdinalIgnoreCase) ||
-            path.Equals("/simulations/solar-system.html", StringComparison.OrdinalIgnoreCase))
+        if (path.Equals("/simulations/solar-system.html", StringComparison.OrdinalIgnoreCase))
+            return "Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'\r\n";
+
+        if (path.StartsWith("/animations/", StringComparison.OrdinalIgnoreCase))
             return "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'\r\n";
 
         return "Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'\r\n";

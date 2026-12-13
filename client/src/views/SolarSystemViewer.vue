@@ -16,15 +16,22 @@ const frameSrc = computed(() => {
 <template>
   <section class="viewer" aria-labelledby="solar-viewer-title">
     <header class="viewer-bar">
-      <a class="back" href="/discover/space#space-solar-system">
+      <RouterLink class="back" to="/discover/space#space-solar-system">
         <span aria-hidden="true">←</span> {{ i18n.t('cosmos.solar.backToSpace') }}
-      </a>
+      </RouterLink>
       <h1 id="solar-viewer-title">{{ i18n.t('cosmos.solar.viewerTitle') }}</h1>
     </header>
+    <!--
+      allow-same-origin 是必需的：演示页的脚本/贴图/字体放在 /simulations/assets/ 下，
+      沙箱文档若是不透明源，CSP 的 'self' 匹配不到自己的同源资源，页面会卡在 LOADING。
+      本站是纯静态、无后端、无账号，演示页也只用白名单参数、外链已补 rel="noopener noreferrer"，
+      因此接受同源访问换取资源可缓存（复访约 16 KB）。
+    -->
     <iframe
       :src="frameSrc"
       :title="i18n.t('cosmos.solar.viewerTitle')"
-      sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
+      sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+      referrerpolicy="no-referrer"
       allowfullscreen
     />
   </section>

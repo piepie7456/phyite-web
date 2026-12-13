@@ -1,0 +1,18 @@
+/* 同一套思源宋体，专题标题和《天问》只取用课程所需字形。 */
+@font-face {
+  font-family: 'Orbit Serif';
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+  src: url('../assets/fonts/orbit-serif.woff2') format('woff2');
+  unicode-range: U+3000-31FF, U+3400-9FFF, U+F900-FAFF, U+FF00-FFEF;
+}
+
+.atlas, .models {
+  --font-serif-cn: 'Orbit Serif', var(--font-sans);
+  --font-display: 'Cormorant Garamond', var(--font-serif-cn);
+}
+.atlas .feature {
+  --font-serif-cn: 'Noto Serif SC', var(--font-sans);
+  --font-display: 'Cormorant Garamond', var(--font-serif-cn);
+}

@@ -20,7 +20,7 @@
 - **四学科 × 三学段动画库**：按学科、学段、关键词与标签筛选交互动画，筛选条件保存在 URL query 中便于分享与返回，包含 12 个学科/学段合集页与独立播放页
 - **课外探索专题（含深空「宇宙」长卷与三维太阳系）**：提供独立的「宇宙」暗色主题专题，涵盖可交互 **3D 太阳系模拟**、太阳系天体对照、行星运动定律演化图解、深空航天导航计算与哈勃星空画廊；另有地质、海洋、生态三个观察专题页
 - **自包含动画与模拟沙箱**：每个学科动画是零依赖的单文件 HTML，主站通过 `<iframe sandbox="allow-scripts">` 隔离加载，也可独立窗口打开
-- **异步公式排版**：目录、标题与专题文本支持 `$...$` / `$$...$$` LaTeX 公式，由 KaTeX 异步按需加载渲染，不阻塞首屏
+- **公式预排版**：构建时由 KaTeX 排版目录、界面和太阳系专题中的固定公式，页面按需加载去重后的结果与样式。新增动态公式仍可按需加载 KaTeX
 - **中英双语**：全部界面文案、学科/学段名称、动画元数据与课外探索专题支持中英一键切换并持久化
 - **双视觉主题**：主站采用方格纸手稿视觉（纸张底纹、描线公式、胶带卡片、罗马数字学段）；宇宙专题自动切换为深空暗色主题（`.cosmos-theme`）
 - **零运行时外部请求**：所有字体、AVIF/WebP 影像、SVG 与交互模拟均自托管或内联打包，离线可用
@@ -37,7 +37,7 @@
 | 数学排版 | KaTeX                              | 异步按需加载，仅保留 WOFF2 字体分片                                |
 | 样式     | 原生 CSS                           | `tokens.css` 设计变量、`.cosmos-theme` 暗色覆写与 Scoped SFC 样式  |
 | 交互动画 | 原生 Canvas 2D                     | 每个学科动画为零依赖的自包含 HTML                                  |
-| 三维模拟 | 内联 Three.js + OrbitControls      | 自包含于 `client/public/simulations/solar-system.html`             |
+| 三维模拟 | Three.js + OrbitControls            | `client/public/simulations/`（HTML + 可长期缓存的 `assets/` 脚本、贴图、字体） |
 
 ## 快速开始
 
@@ -47,6 +47,7 @@
 npm install
 npm run dev          # 开发服务器 http://localhost:5173
 npm run check        # 内容完整性检查（id / 路径 / 双语文案 / 动画质量 / sitemap）
+node scripts/check-orbits.mjs  # 校验等距点几何、火星视黄经变化率和两次留
 npm run build        # 通过 prebuild 自动执行 check，再构建到 client/dist
 npm run serve        # 本地生产预览 http://127.0.0.1:3000（压缩 / 缓存 / 安全响应头）
 npm run serve:lan    # 同上，但监听 0.0.0.0，供局域网或容器访问
@@ -76,8 +77,8 @@ phyite-web/
 │  ├─ vite.config.js                 # Vite 配置（@ 别名、KaTeX WOFF2 过滤、vendor/katex 分包）
 │  ├─ public/                        # 构建时原样拷贝的静态资源
 │  │  ├─ animations/                 # 自包含学科动画 HTML（按 <subject>/<stage>/<slug>.html 存放）
-│  │  ├─ simulations/                # 独立交互模拟（solar-system.html 三维太阳系）
-│  │  ├─ fonts/                      # Caveat / Cormorant Garamond WOFF2 与中文字体 OFL 许可
+│  │  ├─ simulations/                # 独立交互模拟（三维太阳系：solar-system.html + assets/）
+│  │  ├─ fonts/                      # Inter / Caveat / Cormorant Garamond WOFF2 与字体许可
 │  │  ├─ icons/discovery/            # 课外探索专题图标（cosmos / geology / ocean / ecology）
 │  │  ├─ images/cosmos/              # 宇宙专题多分辨率响应图（AVIF/WebP：行星/矮行星/星系/航天）
 │  │  ├─ logo/                       # 品牌 SVG（字形已转路径）、favicon 与 Open Graph 分享图
@@ -89,7 +90,7 @@ phyite-web/
 │     ├─ main.js                     # 应用入口，挂载 Pinia 与路由
 │     ├─ App.vue                     # 全局布局骨架与 .cosmos-theme 暗色主题变量
 │     ├─ assets/
-│     │  ├─ fonts/                   # 中文字体子集（noto-sans-sc.woff2 / noto-serif-sc.woff2）
+│     │  ├─ fonts/                   # 思源宋体及页面专用字形子集
 │     │  └─ language-switch.svg      # 语言切换图标
 │     ├─ router/index.js             # 路由表、参数校验（非法路径 → 404）、首图预加载与滚动恢复
 │     ├─ stores/i18n.js              # Pinia 语言状态（zh/en）与全站界面文案字典
@@ -118,7 +119,7 @@ phyite-web/
 │     │  ├─ CosmosView.vue           # 宇宙探索主专题页（/discover/space）
 │     │  ├─ SolarSystemViewer.vue    # 三维太阳系全屏嵌入页（/discover/space/solar-system/viewer）
 │     │  ├─ SolarBodiesView.vue      # 太阳系星球对比页（/discover/space/solar-system/planets）
-│     │  ├─ SolarHistoryView.vue     # 太阳系如何运作专题页（/discover/space/solar-system/how-it-works）
+│     │  ├─ SolarHistoryView.vue     # 五组行星运动演示（/discover/space/solar-system/how-it-works）
 │     │  ├─ SpaceNavigationView.vue  # 宇宙航行如何导航专题页（/discover/space/navigation）
 │     │  ├─ SpaceGalleryView.vue     # 星空画廊页（/discover/space/gallery）
 │     │  └─ NotFoundView.vue         # 404 页面
@@ -131,7 +132,9 @@ phyite-web/
 │     │  ├─ MathText.vue             # 文本内联 LaTeX 渲染组件
 │     │  ├─ ResponsiveImage.vue      # AVIF/WebP 响应式图片组件
 │     │  ├─ SaturnArtwork.vue        # 太阳系区块土星展示组件
-│     │  ├─ SolarHistoryDiagram.vue  # 地心/日心/开普勒定律交互图解组件
+│     │  ├─ OrbitStage.vue           # 天球排布、本轮、等距点和火星逆行的交互画布
+│     │  ├─ OrbitReading.vue         # 按需展开的天文学史、开普勒定律与引力
+│     │  ├─ SolarHistoryDiagram.vue  # 延伸阅读的交互图解
 │     │  ├─ SpaceImageDetails.vue    # 天体影像分辨率与署名浮层
 │     │  └─ deco/                    # 纯装饰组件（手稿背景、学科 SVG 插图、探索图标）
 │     └─ styles/
@@ -159,7 +162,7 @@ phyite-web/
 
 **沙箱隔离**：
 - 学科动画运行在 `<iframe sandbox="allow-scripts" referrerpolicy="no-referrer">` 中，不授予 `allow-same-origin`，动画获得 opaque origin，无法访问主站 DOM、Cookie 或 `localStorage`；播放器在加载前先通过 `HEAD` 请求探测文件状态，避免 404 页面触发 `iframe` `load` 误判或重复下载。
-- 三维太阳系运行在 [`SolarSystemViewer.vue`](client/src/views/SolarSystemViewer.vue) 的 `<iframe sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox">` 中，指向自包含的 `/simulations/solar-system.html`。
+- 三维太阳系运行在 [`SolarSystemViewer.vue`](client/src/views/SolarSystemViewer.vue) 的 `<iframe sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer">` 中，指向 `/simulations/solar-system.html`。脚本、贴图与字体放在 `/simulations/assets/`（手机窄屏自动改用 `assets/m/` 半分辨率贴图，首屏少传约 570 KB），缓存一天后走 304 协商；这里必须授予 `allow-same-origin`，否则沙箱文档是不透明源，CSP 的 `'self'` 匹配不到自己的同源资源。本站是纯静态、无后端、无账号，演示页参数走白名单、外链均带 `rel="noopener noreferrer"`，因此接受同源访问以换取复访缓存；若将来引入登录或第三方内容，应把三维演示迁到独立子域而不是继续放宽沙箱。
 
 **路由与主题切换**：
 - 首页（`HomeView`）同步打包保证首屏渲染，其余页面全部路由级懒加载。进入 `/discover/space` 前通过 `beforeEnter` 预加载首图 `earthset`。
@@ -219,12 +222,16 @@ phyite-web/
 
 ### 3. 自托管字体
 
-站内自托管 `Cormorant Garamond`、`Caveat`、`Noto Serif SC` 与 `Noto Sans SC`：
+英文通用文字使用自托管的 `Inter` 西文可变子集，展示与手写字体沿用 `Cormorant Garamond` 和 `Caveat`。中文界面使用系统字体，衬线标题、引文及部分正文使用思源宋体（`Noto Serif SC`）。
 - 西文展示与手写字体分片存放在 [`client/public/fonts/`](client/public/fonts/)，首屏标题字体在 `index.html` 预加载。
-- 两种中文字体只打包站内源码实际用到的字符子集，存放在 `client/src/assets/fonts/`，其余字符优雅回退至系统字体。新增界面文案后，可安装 Python 依赖 `fonttools[woff]` 并运行：
+- 三维太阳系复用站内的 Inter 文件。独立动画内嵌同一西文字体与许可，运行 `python scripts/embed-animation-font.py` 可重新生成。
+- 思源宋体只打包站内使用的字形，其余字符回退至系统字体。新增文案后，可安装 Python 依赖 `fonttools[woff]` 并运行：
   ```bash
   python scripts/subset-fonts.py
   ```
+- 宇宙专题的两句中文引用使用独立的思源宋体 WOFF2 子集，字体仅包含引用中的字符，按需加载。更新引用文案或重新生成中文字体后，再运行 `python scripts/subset-cosmos-quotes.py`，并提交生成的字体文件。字体许可沿用 `client/public/fonts/noto-serif-sc-OFL.txt`。
+- 首页中文正文使用独立的思源宋体子集。更新首页文案、学科说明、精选条目简介或重新生成中文字体后，运行 `python scripts/subset-home-serif.py` 并提交生成的字体文件。
+- 行星运动专题与模型二级页共用 `orbit-serif.woff2`。修改标题或《天问》后运行 `python scripts/subset-orbit-serif.py`，也可以用 `--source 文件路径` 指定本地原版可变字体 Noto Serif SC。页面的普通中文正文仍跟随系统字体。
 
 ## 部署
 
@@ -241,10 +248,12 @@ npm run build        # 自动执行 check 并产出 client/dist
 
 ## 性能与安全
 
-- **加载性能**：路由按需分割；`vendor`（Vue/Router/Pinia）与 `katex` 独立分包；KaTeX 仅在页面实际渲染公式或首页精选卡片进入视口后异步加载；非首屏图片懒加载并启用 AVIF/WebP 多尺寸响应；静态服务支持 Brotli/gzip 与 ETag/304 缓存协商（`/assets/` 与 `.woff2` 缓存一年 `immutable`，HTML 每次协商验证）。
+- **加载性能**：路由按需分割，`vendor`（Vue/Router/Pinia）与 `katex` 独立分包。[`vite.config.js`](client/vite.config.js) 生成 `virtual:formulas`，页面首次排版时才加载。[`ResponsiveImage`](client/src/components/ResponsiveImage.vue) 为懒加载图片保留尺寸，距视口 400 px 时交给浏览器选择 AVIF 或 WebP 档位，开启省流量模式时缩至 120 px。首图仍可立即加载。
+- **动画开销**：学科动画保留独立 HTML，画布以约 210 万像素为上限，连续播放时以每秒 60 次绘制为目标。暂停后按输入和尺寸变化刷新，离屏或隐藏时停止请求帧，重新可见后重置计时基准。泰勒级数只在加项或操作时重绘。
+- **缓存与压缩**：西文标题字体只保留 Latin 子集。静态服务支持 Brotli/gzip 与 ETag/304 缓存协商（`/assets/` 与 `.woff2` 缓存一年 `immutable`，图片与三维资源缓存一天后走 304 协商，HTML 每次协商验证）。
 - **安全加固**：
   - 全站响应头启用 `X-Content-Type-Options: nosniff`、`X-Frame-Options: SAMEORIGIN`、`Referrer-Policy`、`Permissions-Policy`、COOP/CORP 与分级 `Content-Security-Policy`。
-  - 动画页 CSP 禁绝外链字体、媒体、对象与表单提交（`default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src 'none'; ...`），`solar-system.html` 额外允许 `font-src data:` 以加载内嵌字库。
+  - 动画页 CSP 允许内嵌字体，禁绝外链字体、媒体、对象与表单提交（`default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; ...`），`solar-system.html` 单独使用 `default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'`。
   - 服务器仅放行 `GET` / `HEAD`，拒绝隐藏文件与目录穿越；无用户输入 `v-html` 注入与动态代码执行。
 
 ## 参与贡献
@@ -258,6 +267,6 @@ npm run build        # 自动执行 check 并产出 client/dist
 本项目以 [PolyForm Noncommercial License 1.0.0](LICENSE) 发布：可自由用于个人学习、教学科研、公益或教育机构等**非商业用途**，允许在非商业目的下修改与分发，禁止用于商业用途（分发时须保留协议及 `Required Notice: Copyright (c) 2026 piepie (PhyitE) (https://phyite.cn)`）。
 
 - **站点源码与自研动画**：PolyForm Noncommercial License 1.0.0（`PolyForm-Noncommercial-1.0.0`）
-- **自托管字体**：Cormorant Garamond、Caveat、Noto Sans SC、Noto Serif SC（及三维太阳系内嵌字体）—— SIL Open Font License 1.1
-- **三维太阳系引擎**：[Three.js](https://threejs.org/)（内联于 `solar-system.html`）—— MIT License
+- **自托管字体**：Cormorant Garamond、Caveat、Inter、Noto Serif SC（及三维太阳系字体）—— SIL Open Font License 1.1
+- **三维太阳系引擎**：[Three.js](https://threejs.org/)（位于 `simulations/assets/`）—— MIT License
 - **天文影像与科普资料**：致谢 NASA / ESA / CSA / STScI / JPL-Caltech 等机构公开发布的影像与资料（站内均已逐一标注图源与署名链接）

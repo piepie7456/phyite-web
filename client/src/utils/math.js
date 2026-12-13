@@ -1,32 +1,25 @@
 /**
  * 数学公式转译工具（基于 KaTeX）。
- * KaTeX 及其样式按需异步加载，不进入首屏主包；加载完成前先输出纯文本，完成后响应式刷新。
+ * 按需加载预排版公式和样式。新增的动态公式仍可使用 KaTeX。
  */
 import { shallowRef } from 'vue';
 import { stripMathForMeta } from './meta-text';
+import { mathPattern, typeset } from './formula';
 
 export { stripMathForMeta };
 
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const escapeHtml = (str) => str.replace(/[&<>"']/g, (c) => ESC[c]);
 
-const MATH_RE = /(\$\$[\s\S]*?\$\$|\$[^$\n]+?\$)/;
+const formulas = shallowRef(null);
 const katexRef = shallowRef(null);
 const cache = new Map();
 let loading = null;
-
-function loadKatex() {
-  loading ??= Promise.all([import('katex'), import('katex/dist/katex.min.css')]).then(([m]) => {
-    katexRef.value = m.default;
-  });
-  return loading;
-}
+let fallback = null;
 
 function renderPart(katex, part) {
-  const display = part.startsWith('$$') && part.length >= 4;
-  const tex = part.slice(display ? 2 : 1, display ? -2 : -1).trim();
   try {
-    return katex.renderToString(tex, { displayMode: display, throwOnError: false });
+    return typeset(katex, part);
   } catch {
     return escapeHtml(part);
   }
@@ -40,15 +33,23 @@ export function renderMathToHtml(text) {
   if (!text || typeof text !== 'string') return '';
   if (!text.includes('$')) return escapeHtml(text);
 
-  const katex = katexRef.value;
-  if (!katex) {
-    loadKatex();
+  if (!formulas.value) {
+    loading ??= import('virtual:formulas').then(m => {
+      formulas.value = m.default;
+    }).catch(() => { loading = null; });
     return escapeHtml(stripMathForMeta(text));
   }
 
   let html = cache.get(text);
   if (html === undefined) {
-    html = text.split(MATH_RE).map((p, i) => (!p ? '' : i % 2 ? renderPart(katex, p) : escapeHtml(p))).join('');
+    const parts = text.split(mathPattern);
+    if (parts.some((p, i) => i % 2 && !formulas.value.has(p)) && !katexRef.value) {
+      fallback ??= import('katex').then(m => {
+        katexRef.value = m.default;
+      }).catch(() => { fallback = null; });
+      return escapeHtml(stripMathForMeta(text));
+    }
+    html = parts.map((p, i) => i % 2 ? formulas.value.get(p) ?? renderPart(katexRef.value, p) : escapeHtml(p)).join('');
     cache.set(text, html);
   }
   return html;

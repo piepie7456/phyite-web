@@ -21,7 +21,7 @@ let raf = 0;
 let mx = 0;
 let my = 0;
 let observer = null;
-let pointerBound = false;
+const parallax = window.matchMedia('(pointer: fine) and (prefers-reduced-motion: no-preference) and (min-width: 621px)');
 
 function applyParallax() {
   raf = 0;
@@ -41,13 +41,20 @@ function onVisibility() {
   tabVisible.value = !document.hidden;
 }
 
-onMounted(() => {
-  const finePointer = window.matchMedia?.('(pointer: fine)').matches;
-  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  if (finePointer && !reducedMotion) {
+function syncPointer() {
+  if (parallax.matches) {
     window.addEventListener('pointermove', onMove, { passive: true });
-    pointerBound = true;
+  } else {
+    window.removeEventListener('pointermove', onMove);
+    cancelAnimationFrame(raf);
+    raf = 0;
+    for (const layer of [l1El, l2El, l3El]) layer.value.style.transform = '';
   }
+}
+
+onMounted(() => {
+  syncPointer();
+  parallax.addEventListener('change', syncPointer);
   document.addEventListener('visibilitychange', onVisibility);
   if ('IntersectionObserver' in window && root.value) {
     observer = new IntersectionObserver(
@@ -61,7 +68,8 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-  if (pointerBound) window.removeEventListener('pointermove', onMove);
+  parallax.removeEventListener('change', syncPointer);
+  window.removeEventListener('pointermove', onMove);
   document.removeEventListener('visibilitychange', onVisibility);
   observer?.disconnect();
   if (raf) cancelAnimationFrame(raf);
@@ -81,8 +89,16 @@ onBeforeUnmount(() => {
         <circle class="spin" cx="360" cy="128" r="5" fill="var(--gold)" stroke="none" />
       </svg>
 
-      <div v-if="!isPage" class="layer f f3">iℏ ∂ψ/∂t = Ĥψ</div>
-      <div v-if="!isPage" class="layer f f6">E = mc<sup>2</sup></div>
+      <div v-if="!isPage" class="layer f f3">
+        <math>
+          <mi>i</mi><mi>ℏ</mi>
+          <mfrac><mrow><mo>∂</mo><mi>ψ</mi></mrow><mrow><mo>∂</mo><mi>t</mi></mrow></mfrac>
+          <mo>=</mo><mover accent="true"><mi>H</mi><mo>^</mo></mover><mi>ψ</mi>
+        </math>
+      </div>
+      <div v-if="!isPage" class="layer f f6">
+        <math><mi>E</mi><mo>=</mo><mi>m</mi><msup><mi>c</mi><mn>2</mn></msup></math>
+      </div>
 
       <SubjectGlyph v-if="!isPage" subject="biology" class="layer dna draw" />
       <svg v-else class="layer dna draw" viewBox="0 0 80 220" fill="none" stroke="currentColor">
@@ -100,9 +116,24 @@ onBeforeUnmount(() => {
         <path d="M0 80 C60 40 110 40 173 80 S283 120 346 80 S456 40 520 80" stroke-width="1" stroke="var(--math)" style="--len: 600; --delay: .5s" />
       </svg>
 
-      <div v-if="!isPage" class="layer f f1">∇ · <b>E</b> = ρ/ε<sub>0</sub></div>
-      <div class="layer f f4">PV = nRT</div>
-      <div v-if="!isPage" class="layer f f7">v = V<sub>max</sub>[S]/(K<sub>m</sub> + [S])</div>
+      <div v-if="!isPage" class="layer f f1">
+        <math>
+          <mo>∇</mo><mo>⋅</mo><mi mathvariant="bold">E</mi><mo>=</mo>
+          <mfrac><mi>ρ</mi><msub><mi>ε</mi><mn>0</mn></msub></mfrac>
+        </math>
+      </div>
+      <div class="layer f f4">
+        <math><mi>P</mi><mi>V</mi><mo>=</mo><mi>n</mi><mi>R</mi><mi>T</mi></math>
+      </div>
+      <div v-if="!isPage" class="layer f f7">
+        <math>
+          <mi>v</mi><mo>=</mo>
+          <mfrac>
+            <mrow><msub><mi>V</mi><mi>max</mi></msub><mo>[</mo><mi>S</mi><mo>]</mo></mrow>
+            <mrow><msub><mi>K</mi><mi>m</mi></msub><mo>+</mo><mo>[</mo><mi>S</mi><mo>]</mo></mrow>
+          </mfrac>
+        </math>
+      </div>
     </div>
 
     <div ref="l3El" class="parallax">
@@ -119,8 +150,15 @@ onBeforeUnmount(() => {
         <circle cx="120" cy="120" r="3" fill="currentColor" />
       </svg>
 
-      <div class="layer f f2">e<sup>iπ</sup> + 1 = 0</div>
-      <div class="layer f f5">∫<sub>a</sub><sup>b</sup> f(x) dx</div>
+      <div class="layer f f2">
+        <math><msup><mi>e</mi><mrow><mi>i</mi><mi>π</mi></mrow></msup><mo>+</mo><mn>1</mn><mo>=</mo><mn>0</mn></math>
+      </div>
+      <div class="layer f f5">
+        <math>
+          <msubsup><mo>∫</mo><mi>a</mi><mi>b</mi></msubsup>
+          <mi>f</mi><mo>(</mo><mi>x</mi><mo>)</mo><mspace width=".15em" /><mi mathvariant="normal">d</mi><mi>x</mi>
+        </math>
+      </div>
 
       <!-- benzene (Kekulé), bottom right -->
       <svg v-if="!isPage" class="layer benzene draw" viewBox="0 0 120 120" fill="none" stroke="currentColor">
@@ -238,11 +276,13 @@ onBeforeUnmount(() => {
   color: var(--physics);
 }
 .f {
-  font-family: var(--font-display);
   white-space: nowrap;
   color: var(--ink);
   opacity: 0.2;
   animation: fade 1.6s var(--ease) both;
+}
+.f math {
+  font-family: math;
 }
 .f1 { top: 74%; left: 38%; font-size: 26px; rotate: -4deg; animation-delay: .6s; }
 .f2 { top: 14%; left: 30%; font-size: 30px; rotate: 3deg; opacity: .16; animation-delay: .9s; }
@@ -289,5 +329,12 @@ onBeforeUnmount(() => {
 @media (max-width: 860px) {
   .protractor, .f1, .f3, .f4, .f6, .f7 { display: none; }
   .orbit { width: 300px; right: -100px; }
+}
+@media (max-width: 620px) {
+  .f, .benzene, .wave, .set-square, .eraser { display: none; }
+  .orbit { width: 230px; top: -28px; right: -92px; opacity: .17; }
+  .v-page .orbit { width: 214px; right: -78px; opacity: .12; }
+  .v-page .dna { display: none; }
+  .pencil { left: 48%; bottom: 8px; }
 }
 </style>

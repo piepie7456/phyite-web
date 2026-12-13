@@ -110,3 +110,8 @@ export const achievementsImages = {
     license: 'NASA media, public domain (NASA image use policy)',
   },
 };
+
+// 同一套宽度的 AVIF 版本（体积约为 WebP 的 40–60%）。<picture> 会在支持的浏览器里优先选用。
+for (const image of Object.values(achievementsImages)) {
+  image.avifSrcset = image.srcset.replace(/\.webp/g, '.avif');
+}

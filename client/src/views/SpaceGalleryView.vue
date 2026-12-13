@@ -12,17 +12,17 @@ const name = (photo) => localName(photo, i18n.isEn);
 <template>
   <article class="container gallery">
     <header>
-      <a class="back" href="/discover/space#space-observations">
+      <RouterLink class="back" to="/discover/space#space-observations">
         <span aria-hidden="true">←</span> {{ i18n.t('cosmos.skyTitle') }}
-      </a>
+      </RouterLink>
       <h1 id="gallery-title">{{ i18n.t('cosmos.sky.gallery.title') }}</h1>
     </header>
     <section class="photos" aria-labelledby="gallery-title">
-      <figure v-for="photo in galleryPhotos" :key="photo.id">
+      <figure v-for="(photo, index) in galleryPhotos" :key="photo.id">
         <ResponsiveImage
           v-bind="galleryImage(photo)"
           sizes="auto, (max-width: 600px) 92vw, min(46vw, 560px)"
-          loading="lazy"
+          :loading="index === 0 ? 'eager' : 'lazy'"
           decoding="async"
           :alt="name(photo)"
         />
@@ -50,6 +50,7 @@ const name = (photo) => localName(photo, i18n.isEn);
   padding-block: clamp(22px, 5vw, 68px) clamp(40px, 7vw, 92px);
 }
 .back {
+  letter-spacing: .04em;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -99,8 +100,8 @@ figcaption {
   flex: 1;
   display: grid;
   grid-template-rows: auto 1fr auto;
-  gap: 5px;
-  padding: 12px 16px 6px;
+  gap: 10px;
+  padding: clamp(16px, 2vw, 26px) clamp(16px, 2vw, 26px) 10px;
   border-block-start: 1px solid var(--rule);
 }
 h2 {
@@ -109,18 +110,18 @@ h2 {
 figcaption p {
   color: var(--ink-2);
   font-size: 14px;
-  line-height: 1.55;
+  line-height: 1.8;
 }
 .photo-source {
   display: inline-flex;
   align-items: center;
-  justify-self: end;
+  justify-self: start;
+  color: var(--physics);
   gap: 6px;
   min-height: var(--tap-size);
-  color: var(--ink-2);
-  font-size: 13px;
+  font-size: 14px;
 }
 @media (max-width: 600px) {
-  .photos { grid-template-columns: minmax(0, 1fr); }
+  .photos { grid-template-columns: minmax(0, 1fr); gap: 26px; }
 }
 </style>

@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import SpaceImageDetails from '@/components/SpaceImageDetails.vue';
+import ResponsiveImage from '@/components/ResponsiveImage.vue';
 import { sun, planets, dwarfPlanets, planetFactsSource, sunFactsSource } from '@/data/solar-bodies';
 import { localName } from '@/data/taxonomy';
 import { useI18n } from '@/stores/i18n';
@@ -12,6 +13,12 @@ const description = (body) => (i18n.isEn ? body.descriptionEn : body.description
 const number = computed(() => new Intl.NumberFormat(i18n.isEn ? 'en' : 'zh-CN'));
 const km = (value) => `${number.value.format(value)} ${t('km')}`;
 const images = '/images/cosmos/bodies';
+// 480 / 720 / 960 三档，避免 480→960 的跨度逼着浏览器在中等屏宽下直接拿 960。
+const bodyImage = (id) => ({
+  src: `${images}/${id}-480.webp`,
+  srcset: `${images}/${id}-480.webp 480w, ${images}/${id}-720.webp 720w, ${images}/${id}-960.webp 960w`,
+  avifSrcset: `${images}/${id}-480.avif 480w, ${images}/${id}-720.avif 720w, ${images}/${id}-960.avif 960w`,
+});
 const sections = [
   { id: 'planets', bodies: planets },
   { id: 'dwarfs', bodies: dwarfPlanets },
@@ -23,9 +30,9 @@ const byDistance = [...planets, ...dwarfPlanets].sort((a, b) => a.distance - b.d
 <template>
   <article class="bodies">
     <header class="intro container">
-      <a class="back" href="/discover/space#space-solar-system">
+      <RouterLink class="back" to="/discover/space#space-solar-system">
         <span aria-hidden="true">←</span> {{ i18n.t('cosmos.solar.backToSpace') }}
-      </a>
+      </RouterLink>
       <h1>{{ i18n.t('cosmos.solar.bodies') }}</h1>
       <p>{{ t('intro') }}</p>
       <nav class="contents" :aria-label="t('contents')">
@@ -51,10 +58,9 @@ const byDistance = [...planets, ...dwarfPlanets].sort((a, b) => a.distance - b.d
           </dl>
         </div>
         <figure class="sun-image">
-          <img
-            :srcset="`${images}/sun-480.webp 480w, ${images}/sun-960.webp 960w`"
+          <ResponsiveImage
+            v-bind="bodyImage('sun')"
             sizes="(max-width: 680px) 84vw, min(40vw, 430px)"
-            :src="`${images}/sun-480.webp`"
             width="480" height="480" :alt="name(sun)" decoding="async"
           />
           <figcaption><SpaceImageDetails :credit="sun.credit" /></figcaption>
@@ -85,10 +91,9 @@ const byDistance = [...planets, ...dwarfPlanets].sort((a, b) => a.distance - b.d
             </dl>
           </div>
           <figure class="body-image">
-            <img
-              :srcset="`${images}/${body.id}-480.webp 480w, ${images}/${body.id}-960.webp 960w`"
-              sizes="auto, (max-width: 760px) 92vw, min(51vw, 640px)"
-              :src="`${images}/${body.id}-480.webp`"
+            <ResponsiveImage
+              v-bind="bodyImage(body.id)"
+              sizes="(max-width: 760px) 92vw, min(51vw, 640px)"
               width="480" height="270" :alt="name(body)" loading="lazy" decoding="async"
             />
             <figcaption><SpaceImageDetails :credit="body.credit" /></figcaption>
@@ -132,6 +137,7 @@ const byDistance = [...planets, ...dwarfPlanets].sort((a, b) => a.distance - b.d
   padding-block: clamp(20px, 4vw, 54px) clamp(28px, 5vw, 68px);
 }
 .back {
+  letter-spacing: .04em;
   display: inline-flex;
   align-items: center;
   gap: 9px;
@@ -168,7 +174,7 @@ h1 {
   align-items: center;
   min-height: var(--tap-size);
   color: var(--ink-2);
-  border-block-start: 1px solid var(--rule-strong);
+  border-block-end: 1px solid var(--rule-strong);
   font-size: 14px;
 }
 .sun {
@@ -280,6 +286,14 @@ th, td {
   border-block-end: 1px solid var(--rule);
   text-align: start;
 }
+/* 手机上让整格可点：文字本身就 20px 高，直接点链接太容易点空 */
+tbody th {
+  padding: 0;
+}
+tbody th a {
+  display: block;
+  padding: 12px 8px;
+}
 th:nth-child(2), td {
   text-align: end;
 }
@@ -316,5 +330,20 @@ thead th {
   .sun-image {
     width: min(84vw, 350px);
   }
+}
+@media (max-width: 600px) {
+  .contents {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 18px;
+  }
+  .contents a {
+    justify-content: space-between;
+    color: var(--physics);
+    padding-block: 8px;
+    line-height: 1.45;
+  }
+  .contents a::after { content: '↓'; }
+  h1 { line-height: 1.22; }
 }
 </style>

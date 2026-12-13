@@ -5,7 +5,7 @@
   --card: #fbf8f1;
   --ink: #1e2638;
   --ink-2: #4a5164;
-  --ink-3: #7d8191;
+  --ink-3: #606779;
   --rule: rgba(30, 38, 56, 0.14);
   --rule-strong: rgba(30, 38, 56, 0.32);
 
@@ -16,11 +16,11 @@
   --biology: #3e7e68;
   --gold: #b8913a;
 
-  /* 优先使用设备上的中文字体，保留随站托管的 Noto 字体作为回退。 */
+  /* 西文使用站内字体，中文正文跟随系统，衬线文字使用思源宋体。 */
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-serif-cn: 'Noto Serif SC', var(--font-sans);
   --font-display: 'Cormorant Garamond', var(--font-serif-cn);
-  --font-serif-cn: 'Songti SC', 'STSong', 'SimSun', 'Noto Serif CJK SC', 'Noto Serif SC', serif;
-  --font-sans: system-ui, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif;
-  --font-hand: 'Caveat', 'Kaiti SC', 'STKaiti', 'KaiTi', cursive;
+  --font-hand: 'Caveat', var(--font-serif-cn);
 
   /* layout */
   --maxw: 1240px;

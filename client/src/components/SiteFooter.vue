@@ -1,17 +1,24 @@
 <script setup>
 import { subjects, stages, localName } from '@/data/taxonomy';
 import { useI18n } from '@/stores/i18n';
+import { ref, onMounted, onBeforeUnmount } from 'vue';
+import { whenNearby } from '@/utils/viewport';
 const i18n = useI18n();
+const footer = ref(null);
+const showHand = ref(false);
+let cancel;
+onMounted(() => { cancel = whenNearby(footer.value, () => { showHand.value = true; }); });
+onBeforeUnmount(() => cancel?.());
 const year = new Date().getFullYear();
 const sName = (s) => localName(s, i18n.isEn);
 </script>
 
 <template>
-  <footer class="footer">
+  <footer ref="footer" class="footer">
     <div class="container">
       <div class="top">
         <div class="about">
-          <img src="/logo/phyite-logo.svg" alt="PhyitE — Physics is too Easy" class="logo" width="300" height="56" loading="lazy" decoding="async" />
+          <img src="/logo/phyite-logo.svg" alt="PhyitE — Physics is too Easy" class="logo" width="455" height="164" loading="lazy" decoding="async" />
           <p>{{ i18n.t('footer.tagline') }}</p>
         </div>
         <nav v-for="s in subjects" :key="s.id" class="col" :aria-label="sName(s)">
@@ -23,7 +30,7 @@ const sName = (s) => localName(s, i18n.isEn);
       </div>
       <div class="bottom">
         <span>© {{ year }} PhyitE · phyite.cn</span>
-        <span class="hand">∮ curiosity · d(knowledge) &gt; 0</span>
+        <span class="signature" :class="{ hand: showHand }">∮ curiosity · d(knowledge) &gt; 0</span>
       </div>
     </div>
   </footer>
@@ -89,7 +96,7 @@ const sName = (s) => localName(s, i18n.isEn);
   font-size: 13px;
   color: var(--ink-3);
 }
-.bottom .hand {
+.bottom .signature {
   font-size: 19px;
 }
 @media (max-width: 960px) {

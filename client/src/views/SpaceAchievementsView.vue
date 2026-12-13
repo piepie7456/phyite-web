@@ -16,7 +16,7 @@ const back = { name: 'discovery-space', hash: '#space-achievements' };
 const figureSizes = '(max-width: 720px) 92vw, min(900px, 64vw)';
 const figure = (key) => {
   const m = achievementsImages[key];
-  return { src: m.src, srcset: m.srcset, width: m.width, height: m.height, sizes: figureSizes, alt: local(m.alt) };
+  return { src: m.src, srcset: m.srcset, avifSrcset: m.avifSrcset, width: m.width, height: m.height, sizes: figureSizes, alt: local(m.alt) };
 };
 const filters = [
   { id: 'all', key: 'filterAll' },
@@ -618,3 +618,4 @@ const bigCaption = (b) => (i18n.isEn ? b.enCaption : b.zh);
   }
 }
 </style>
+<style scoped src="../styles/space-article.css"></style>

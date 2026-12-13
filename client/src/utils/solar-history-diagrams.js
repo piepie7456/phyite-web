@@ -1,7 +1,7 @@
 export const diagramSize = { width: 640, height: 400 };
 
 const TAU = Math.PI * 2;
-const FONT = "system-ui, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif";
+const FONT = "'Inter', system-ui, sans-serif";
 const INK = '#eef4ff';
 const HALO = 'rgba(3, 7, 16, .92)';
 export const C = {

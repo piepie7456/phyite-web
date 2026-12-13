@@ -1,12 +1,9 @@
 <script setup>
-import homepageLogo from '/logo/phyite-logo.svg?raw';
 import { useI18n } from '@/stores/i18n';
 
 const i18n = useI18n();
 const year = new Date().getFullYear();
 const cliffsSource = 'https://science.nasa.gov/image-detail/web-first-images-release/';
-// 沿用首页的字形与朱红色，仅在深色背景上提亮原本的墨色路径。
-const footerLogo = `data:image/svg+xml,${encodeURIComponent(homepageLogo.replaceAll('#1E2638', '#F4EFE4'))}`;
 </script>
 
 <template>
@@ -43,18 +40,18 @@ const footerLogo = `data:image/svg+xml,${encodeURIComponent(homepageLogo.replace
         />
       </picture>
     </div>
-    <div class="container footer-actions">
-      <a class="space-button back-top" href="#space-top">
-        {{ i18n.t('cosmos.closing.top') }} <span aria-hidden="true">↑</span>
-      </a>
-      <a class="space-image-credit footer-credit" :href="cliffsSource" target="_blank" rel="noopener noreferrer" :title="i18n.t('cosmos.closing.credit')">
-        {{ i18n.t('cosmos.closing.photoCaption') }} <span aria-hidden="true">↗</span>
-      </a>
-    </div>
     <div class="container footer-branding">
+      <div class="container footer-actions">
+        <a class="space-button back-top" href="#space-top">
+          {{ i18n.t('cosmos.closing.top') }} <span aria-hidden="true">↑</span>
+        </a>
+        <a class="footer-credit" :href="cliffsSource" target="_blank" rel="noopener noreferrer" :title="i18n.t('cosmos.closing.credit')">
+          <span class="space-image-credit credit-label">{{ i18n.t('cosmos.closing.photoCaption') }} <span aria-hidden="true">↗</span></span>
+        </a>
+      </div>
       <div class="footer-bar">
         <RouterLink class="brand" to="/" :aria-label="`PhyitE · ${i18n.t('nav.home')}`">
-          <img :src="footerLogo" width="455" height="164" alt="" decoding="async" />
+          <img src="/logo/phyite-logo-cosmos.svg" width="455" height="164" alt="" loading="lazy" decoding="async" />
         </RouterLink>
         <small class="copyright">© {{ year }} PhyitE · phyite.cn</small>
         <span class="footer-formula">∮ curiosity · d(knowledge) &gt; 0</span>
@@ -66,12 +63,16 @@ const footerLogo = `data:image/svg+xml,${encodeURIComponent(homepageLogo.replace
 <style scoped>
 .cosmos-footer {
   position: relative;
+  z-index: 1;
   isolation: isolate;
   overflow: hidden;
-  background: var(--paper);
+  margin-block-start: calc(-1 * clamp(44px, 6vw, 100px));
+  background: transparent;
 }
 .footer-hero {
   position: relative;
+  background: var(--paper);
+  mask-image: linear-gradient(to bottom, transparent, #000 28%);
 }
 .footer-hero picture {
   display: block;
@@ -86,18 +87,15 @@ const footerLogo = `data:image/svg+xml,${encodeURIComponent(homepageLogo.replace
   position: absolute;
   inset: 0;
   content: '';
-  background: linear-gradient(180deg, var(--paper), transparent 17%, transparent 73%, rgba(2, 4, 6, .68) 86%, var(--paper));
+  background: linear-gradient(180deg, var(--paper), transparent 17%, transparent 73%, rgba(2, 4, 6, .18) 86%, rgba(2, 4, 6, .38));
   pointer-events: none;
 }
 .footer-actions {
-  position: absolute;
-  inset: 62% 0 auto;
-  max-width: none;
-  display: grid;
-  grid-template-columns: 8% 42% 44% 6%;
+  display: flex;
   align-items: center;
-  padding: 0;
-  transform: translateY(-50%);
+  justify-content: space-between;
+  gap: 16px;
+  padding-block-end: 12px;
   pointer-events: none;
 }
 .footer-actions a {
@@ -105,18 +103,22 @@ const footerLogo = `data:image/svg+xml,${encodeURIComponent(homepageLogo.replace
 }
 .back-top {
   --space-arrow-shift: translateY(-3px);
-  grid-column: 2;
-  justify-self: center;
 }
 .footer-credit {
-  grid-column: 3;
-  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-size);
   text-align: end;
+}
+.footer-credit:hover .credit-label {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .footer-branding {
   position: absolute;
-  inset: 86% 0 auto;
-  transform: translateY(-50%);
+  inset: auto 0 0;
+  max-width: none;
+  padding-inline: 0;
 }
 .footer-bar {
   display: grid;
@@ -124,9 +126,10 @@ const footerLogo = `data:image/svg+xml,${encodeURIComponent(homepageLogo.replace
   align-items: center;
   justify-self: stretch;
   gap: 14px;
-  padding-block: 12px 16px;
-  border-block-start: 1px solid var(--rule);
-  color: var(--ink-2);
+  padding: 10px max(var(--gutter), calc((100% - var(--maxw)) / 2 + var(--gutter)));
+  background: transparent;
+  color: #f4f6f8;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, .85);
 }
 .brand {
   display: inline-flex;
@@ -144,6 +147,7 @@ const footerLogo = `data:image/svg+xml,${encodeURIComponent(homepageLogo.replace
 }
 .footer-formula {
   justify-self: end;
+  font-family: var(--font-hand);
   font-size: clamp(13px, 2vw, 19px);
 }
 @media (width < 900px) {
@@ -165,17 +169,12 @@ const footerLogo = `data:image/svg+xml,${encodeURIComponent(homepageLogo.replace
     object-fit: cover;
   }
   .footer-hero::before {
-    background: linear-gradient(180deg, var(--paper), transparent 16% 52%, rgba(2, 4, 6, .66) 82%, var(--paper));
+    background: linear-gradient(180deg, var(--paper), transparent 16% 52%, rgba(2, 4, 6, .18) 82%, rgba(2, 4, 6, .38));
   }
   .footer-actions {
-    position: relative;
-    inset: auto;
-    display: flex;
     flex-wrap: wrap;
     gap: 10px 14px;
-    margin-block-start: auto;
-    padding: 16px var(--gutter) 14px;
-    transform: none;
+    padding-block-end: 12px;
   }
   .footer-credit {
     margin-inline-start: auto;
@@ -183,7 +182,7 @@ const footerLogo = `data:image/svg+xml,${encodeURIComponent(homepageLogo.replace
   .footer-branding {
     position: relative;
     inset: auto;
-    transform: none;
+    margin-block-start: auto;
   }
   .footer-bar {
     color: var(--ink);

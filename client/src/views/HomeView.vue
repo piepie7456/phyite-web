@@ -6,6 +6,7 @@ import { useI18n } from '@/stores/i18n';
 import ManuscriptBackdrop from '@/components/deco/ManuscriptBackdrop.vue';
 import SubjectGlyph from '@/components/deco/SubjectGlyph.vue';
 import AnimationCard from '@/components/AnimationCard.vue';
+import { vPauseOffscreen } from '@/utils/viewport';
 
 const i18n = useI18n();
 const root = ref(null);
@@ -35,7 +36,7 @@ onMounted(() => {
           }
         }
       },
-      { rootMargin: '0px 0px -60px 0px', threshold: 0.08 },
+      { rootMargin: '0px 0px 80px 0px' },
     );
     elements.forEach((el) => observer.observe(el));
   } else {
@@ -50,16 +51,22 @@ onBeforeUnmount(() => observer?.disconnect());
 <template>
   <div ref="root" class="home">
     <!-- ── Hero ── -->
-    <section class="hero">
+    <section v-pause-offscreen class="hero">
       <ManuscriptBackdrop variant="hero" />
       <div class="container hero-inner">
-        <p class="kicker fade-up">{{ i18n.t('home.kicker') }}</p>
+        <p class="kicker fade-up"><span class="kicker-brand">PhyitE</span>{{ ' · ' + i18n.t('home.kicker') }}</p>
         <h1 class="title fade-up" style="--delay: .1s" aria-label="Physics is too Easy.">
           <span class="l1">Physics</span>
           <span class="l2">is <em>too</em> Easy<span class="dot">.</span></span>
         </h1>
-        <div class="note hand fade-up" style="--delay: .9s">
-          {{ i18n.t('home.note') }}
+        <div class="note fade-up" :class="{ hand: i18n.isEn }" style="--delay: .65s">
+          <template v-if="i18n.isEn">{{ i18n.t('home.note') }}</template>
+          <template v-else>
+            <span class="note-readable">{{ i18n.t('home.note') }}</span>
+            <span class="note-arc" aria-hidden="true">
+              <span v-for="(character, index) in i18n.t('home.note')" :key="index">{{ character }}</span>
+            </span>
+          </template>
           <svg viewBox="0 0 120 60" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" class="draw" aria-hidden="true">
             <path d="M6 10 C40 4 80 18 104 46" style="--len: 140; --delay: 1.1s" />
             <path d="M92 44 L105 48 L104 34" style="--len: 40; --delay: 1.8s" />
@@ -69,7 +76,7 @@ onBeforeUnmount(() => observer?.disconnect());
           {{ i18n.t('home.lede1') }}<br />
           {{ i18n.t('home.lede2') }}
         </p>
-        <div class="cta fade-up" style="--delay: .4s">
+        <div class="cta fade-up" style="--delay: .25s">
           <RouterLink to="/explore" class="btn btn-primary">{{ i18n.t('home.ctaExplore') }} <span aria-hidden="true">→</span></RouterLink>
           <a href="#subjects" class="btn btn-ghost">{{ i18n.t('home.ctaSubjects') }}</a>
         </div>
@@ -92,7 +99,7 @@ onBeforeUnmount(() => observer?.disconnect());
           v-for="(s, i) in subjects"
           :key="s.id"
           class="stagger-item"
-          :style="{ '--item-delay': `${i * 0.12}s` }"
+          :style="{ '--item-delay': `${i * 0.06}s` }"
         >
           <RouterLink
             :to="{ name: 'explore', query: { subject: s.id } }"
@@ -120,7 +127,7 @@ onBeforeUnmount(() => observer?.disconnect());
           v-for="(a, i) in picks"
           :key="a.id"
           class="stagger-item"
-          :style="{ '--item-delay': `${i * 0.1}s` }"
+          :style="{ '--item-delay': `${i * 0.06}s` }"
         >
           <AnimationCard :item="a" :typeset="typesetFeatured" show-path framed />
         </div>
@@ -162,12 +169,12 @@ onBeforeUnmount(() => observer?.disconnect());
     </section>
 
     <!-- ── Quote (维基百科独立大引号风格，置于关于我们之后) ── -->
-    <section class="container quote-section">
+    <section v-pause-offscreen class="container quote-section">
       <div class="wiki-quote scroll-reveal">
         <span class="quote-mark mark-open" aria-hidden="true">“</span>
         <blockquote class="quote-content" :class="{ 'is-en': i18n.isEn }">
-          <p class="quote-cn">{{ i18n.isEn ? i18n.t('home.quoteEn') : i18n.t('home.quoteCn') }}</p>
-          <p class="quote-en">{{ i18n.isEn ? i18n.t('home.quoteCn') : i18n.t('home.quoteEn') }}</p>
+          <p class="quote-cn" :lang="i18n.isEn ? 'en' : 'zh-CN'">{{ i18n.isEn ? i18n.t('home.quoteEn') : i18n.t('home.quoteCn') }}</p>
+          <p class="quote-en" :lang="i18n.isEn ? 'zh-CN' : 'en'">{{ i18n.isEn ? i18n.t('home.quoteCn') : i18n.t('home.quoteEn') }}</p>
           <cite>
             <span>{{ i18n.t('home.quoteAuthor') }}</span>
             <span class="cite-en">{{ i18n.t('home.quoteAuthorEn') }}</span>
@@ -204,6 +211,27 @@ onBeforeUnmount(() => observer?.disconnect());
 </template>
 
 <style scoped>
+@font-face {
+  font-family: 'Home Serif';
+  src: url('../assets/fonts/home-serif.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+  unicode-range: U+2E80-2FFF, U+3000-31FF, U+3400-9FFF, U+F900-FAFF, U+FE10-FE1F, U+FE30-FE4F, U+FF00-FFEF;
+}
+.motto,
+.about-sub,
+:deep(.anim-card.framed .body > p) {
+  font-family: 'Home Serif', var(--font-sans);
+}
+.lede,
+.about-lead,
+.quote-cn {
+  font-family: 'Home Serif', var(--font-serif-cn);
+}
+.quote-en {
+  font-family: 'Home Serif', var(--font-display);
+}
 .hero {
   position: relative;
   min-height: min(88vh, 800px);
@@ -221,6 +249,9 @@ onBeforeUnmount(() => observer?.disconnect());
   letter-spacing: 0.32em;
   color: var(--ink-2);
   margin-bottom: 28px;
+}
+.kicker-brand {
+  letter-spacing: 0.08em;
 }
 .kicker::before {
   content: '';
@@ -260,14 +291,50 @@ onBeforeUnmount(() => observer?.disconnect());
   color: var(--math);
   rotate: -8deg;
 }
+@font-face {
+  /* 四字子集取自悠哉字体 v0.868 Regular，许可见 public/fonts/yozai-OFL.txt。 */
+  font-family: 'PhyitE Note Hand';
+  src: url('../assets/fonts/home-note-yozai-subset.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+5417, U+7684, U+771F, U+FF1F;
+}
+.note:not(.hand) {
+  font-family: 'PhyitE Note Hand', var(--font-serif-cn);
+}
+.note-readable {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.note-arc {
+  display: inline-flex;
+  gap: .02em;
+}
+.note-arc > span {
+  rotate: var(--angle);
+  translate: 0 var(--lift, 0);
+}
+.note-arc > :nth-child(2),
+.note-arc > :nth-child(3) {
+  margin-inline-start: .05em;
+}
+.note-arc > :nth-child(1) { --angle: -8deg; }
+.note-arc > :nth-child(2) { --angle: -3deg; --lift: -.095em; }
+.note-arc > :nth-child(3) { --angle: 3deg; --lift: -.095em; }
+.note-arc > :nth-child(4) { --angle: 8deg; }
 .note svg {
   width: 110px;
   margin: -4px 0 0 40px;
 }
 .lede {
-  max-width: 620px;
+  max-width: 36em;
+  text-wrap: balance;
   margin: 36px 0 0;
-  font-family: var(--font-serif-cn);
   font-size: clamp(16px, 1.5vw, 19px);
   line-height: 1.95;
   color: var(--ink-2);
@@ -313,8 +380,8 @@ onBeforeUnmount(() => observer?.disconnect());
 /* 网页下拉出现动画核心 (Scroll Reveal) */
 .scroll-reveal {
   opacity: 0;
-  transform: translateY(36px);
-  transition: opacity 0.85s var(--ease), transform 0.85s var(--ease);
+  transform: translateY(18px);
+  transition: opacity 0.5s var(--ease), transform 0.5s var(--ease);
 }
 .scroll-reveal.is-revealed {
   opacity: 1;
@@ -325,7 +392,7 @@ onBeforeUnmount(() => observer?.disconnect());
 .stagger-item {
   opacity: 0;
   transform: translateY(20px);
-  transition: opacity 0.7s var(--ease), transform 0.7s var(--ease);
+  transition: opacity 0.45s var(--ease), transform 0.45s var(--ease);
   transition-delay: var(--item-delay, 0s);
 }
 .scroll-reveal.is-revealed .stagger-item {
@@ -379,11 +446,6 @@ onBeforeUnmount(() => observer?.disconnect());
   background: rgba(184, 145, 58, 0.22);
   border: 1px solid rgba(184, 145, 58, 0.25);
 }
-.subject:hover {
-  rotate: 0deg;
-  transform: translateY(-6px);
-  box-shadow: var(--shadow-lift);
-}
 .no {
   font-family: var(--font-display);
   font-style: italic;
@@ -396,8 +458,15 @@ onBeforeUnmount(() => observer?.disconnect());
   color: var(--c);
   transition: transform 0.6s var(--ease);
 }
-.subject:hover .art {
-  transform: scale(1.06);
+@media (hover: hover) {
+  .subject:hover {
+    rotate: 0deg;
+    transform: translateY(-6px);
+    box-shadow: var(--shadow-lift);
+  }
+  .subject:hover .art {
+    transform: scale(1.06);
+  }
 }
 .sname {
   display: flex;
@@ -452,7 +521,6 @@ onBeforeUnmount(() => observer?.disconnect());
   max-width: 820px;
 }
 .about-lead {
-  font-family: var(--font-serif-cn);
   font-size: 18px;
   line-height: 1.9;
   color: var(--ink);
@@ -527,7 +595,7 @@ onBeforeUnmount(() => observer?.disconnect());
   padding: 0;
 }
 .quote-mark {
-  font-family: var(--font-display), 'Georgia', 'Times New Roman', serif;
+  font-family: var(--font-display);
   font-size: clamp(60px, 8vw, 100px);
   font-weight: 700;
   line-height: 0.7;
@@ -550,7 +618,6 @@ onBeforeUnmount(() => observer?.disconnect());
   min-width: 0;
 }
 .quote-cn {
-  font-family: var(--font-serif-cn);
   font-size: clamp(20px, 2.5vw, 29px);
   color: var(--ink);
   line-height: 1.55;
@@ -559,7 +626,6 @@ onBeforeUnmount(() => observer?.disconnect());
   letter-spacing: 0.02em;
 }
 .quote-en {
-  font-family: var(--font-display);
   font-style: italic;
   font-size: clamp(20px, 2.6vw, 27px);
   color: var(--ink-2);
@@ -572,6 +638,14 @@ onBeforeUnmount(() => observer?.disconnect());
 .quote-content.is-en .quote-en {
   font-size: clamp(18px, 2.1vw, 23px);
   max-width: 88%;
+}
+.quote-content > p[lang="en"] {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 500;
+}
+.quote-content.is-en > p[lang="en"] {
+  font-weight: 600;
 }
 .quote-content cite {
   display: flex;
@@ -609,6 +683,10 @@ onBeforeUnmount(() => observer?.disconnect());
 .newton-cradle.is-revealed .cradle-ball-right {
   animation-delay: calc(var(--swing-period) * -0.5);
 }
+.offscreen .scroll-arrow,
+.offscreen .newton-cradle .cradle-ball {
+  animation-play-state: paused;
+}
 /* 摆球在碰撞处速度最快，在摆到最高点时减速至零。 */
 @keyframes cradle-swing {
   0% {
@@ -637,7 +715,7 @@ onBeforeUnmount(() => observer?.disconnect());
   .hero {
     min-height: 0;
     margin-top: 0;
-    padding-block: 38px 34px;
+    padding-block: 38px 42px;
   }
   .kicker {
     margin-bottom: 17px;
@@ -649,7 +727,7 @@ onBeforeUnmount(() => observer?.disconnect());
     margin-inline-end: 8px;
   }
   .title {
-    font-size: clamp(44px, 13.4vw, 80px);
+    font-size: clamp(44px, 15.5vw, 82px);
     line-height: 0.96;
   }
   .lede {
@@ -733,7 +811,6 @@ onBeforeUnmount(() => observer?.disconnect());
   .featured {
     grid-template-columns: minmax(0, 1fr);
   }
-  .lede br,
   .hide-sm {
     display: none;
   }

@@ -60,10 +60,10 @@ const SECURITY = {
 
 function contentSecurityPolicy(pathname) {
   if (pathname === '/simulations/solar-system.html') {
-    return "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+    return "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
   }
   if (pathname.startsWith('/animations/')) {
-    return "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src 'none'; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+    return "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
   }
   return "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'; worker-src 'none'; manifest-src 'self'";
 }
@@ -83,7 +83,7 @@ function isSpaRoute(pathname) {
   if (clean === '/explore') return true;
   if (/^\/discover\/(?:space|geology|ocean|ecology)$/.test(clean)) return true;
   if (/^\/discover\/space\/(?:gallery|navigation|apollo-11|achievements)$/.test(clean)) return true;
-  if (/^\/discover\/space\/solar-system(?:\/(?:viewer|planets|how-it-works))?$/.test(clean)) return true;
+  if (/^\/discover\/space\/solar-system(?:\/(?:viewer|planets|how-it-works(?:\/models)?))?$/.test(clean)) return true;
   const collection = clean.match(/^\/explore\/([^/]+)\/([^/]+)$/);
   if (collection) return SUBJECTS.has(collection[1]) && STAGES.has(collection[2]);
   const player = clean.match(/^\/a\/([^/]+)$/);
@@ -201,6 +201,8 @@ async function handle(req, res) {
   let cacheControl = 'no-cache';
   if (status === 404) {
     cacheControl = 'no-store';
+  } else if (pathname.startsWith('/simulations/assets/')) {
+    cacheControl = 'public, max-age=86400';
   } else if (pathname.startsWith('/assets/') || pathname.endsWith('.woff2')) {
     cacheControl = 'public, max-age=31536000, immutable';
   } else if (/^\/(images|icons|logo)\//.test(pathname)) {

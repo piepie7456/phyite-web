@@ -17,7 +17,7 @@ defineProps({
       <path d="M24 60 C34 28 44 28 54 60 S74 92 84 60 S100 34 106 44" stroke-width="2.4" style="--len: 200; --delay: .3s" />
       <circle cx="54" cy="60" r="3.2" fill="currentColor" stroke="none" />
       <path d="M54 60 V96" stroke-width="1" stroke-dasharray="2 3" />
-      <text v-if="!hideLabels" x="84" y="30" font-family="KaTeX_Math, 'Cormorant Garamond', 'Times New Roman', serif" font-style="italic" font-size="17" fill="currentColor" stroke="none">f(x)</text>
+      <text v-if="!hideLabels" x="84" y="30" style="font-family: KaTeX_Math, var(--font-display)" font-style="italic" font-size="17" fill="currentColor" stroke="none">f(x)</text>
     </template>
     <template v-else-if="subject === 'physics'">
       <path d="M22 16 H98" stroke-width="2" style="--len: 80" />
@@ -31,16 +31,16 @@ defineProps({
         <!-- 摆角 θ 使用矢量轮廓，避免字体回退造成偏差。 -->
         <path d="M 67.5 54 c -2.2 0 -3.6 2.4 -3.6 5.8 c 0 3.4 1.4 5.8 3.6 5.8 c 2.2 0 3.6 -2.4 3.6 -5.8 c 0 -3.4 -1.4 -5.8 -3.6 -5.8 z M 64.2 59.8 h 6.6" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" />
         <!-- 周期公式 T = 2π√(L/g) -->
-        <text x="17" y="108" font-family="KaTeX_Math, 'Cormorant Garamond', 'Times New Roman', serif" font-style="italic" font-size="13.5" fill="currentColor" stroke="none">T</text>
-        <text x="28" y="108" font-family="KaTeX_Main, 'Cormorant Garamond', 'Times New Roman', serif" font-style="normal" font-size="13.5" fill="currentColor" stroke="none">=</text>
-        <text x="39" y="108" font-family="KaTeX_Main, 'Cormorant Garamond', 'Times New Roman', serif" font-style="normal" font-size="13.5" fill="currentColor" stroke="none">2</text>
-        <text x="47" y="108" font-family="KaTeX_Math, 'Cormorant Garamond', 'Times New Roman', serif" font-style="italic" font-size="13.5" fill="currentColor" stroke="none">π</text>
+        <text x="17" y="108" style="font-family: KaTeX_Math, var(--font-display)" font-style="italic" font-size="13.5" fill="currentColor" stroke="none">T</text>
+        <text x="28" y="108" style="font-family: KaTeX_Main, var(--font-display)" font-style="normal" font-size="13.5" fill="currentColor" stroke="none">=</text>
+        <text x="39" y="108" style="font-family: KaTeX_Main, var(--font-display)" font-style="normal" font-size="13.5" fill="currentColor" stroke="none">2</text>
+        <text x="47" y="108" style="font-family: KaTeX_Math, var(--font-display)" font-style="italic" font-size="13.5" fill="currentColor" stroke="none">π</text>
         <!-- 标准根号：下勾折角 + 上升沿 + 顶部水平覆盖横线 -->
         <path d="M 60 102.5 l 2.2 3.2 l 3.8 -15.5 h 33" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round" />
         <!-- 被开方数 L/g -->
-        <text x="69" y="108" font-family="KaTeX_Math, 'Cormorant Garamond', 'Times New Roman', serif" font-style="italic" font-size="13" fill="currentColor" stroke="none">L</text>
-        <text x="79" y="108" font-family="KaTeX_Main, 'Cormorant Garamond', 'Times New Roman', serif" font-style="normal" font-size="12" fill="currentColor" stroke="none">/</text>
-        <text x="85" y="108" font-family="KaTeX_Math, 'Cormorant Garamond', 'Times New Roman', serif" font-style="italic" font-size="13" fill="currentColor" stroke="none">g</text>
+        <text x="69" y="108" style="font-family: KaTeX_Math, var(--font-display)" font-style="italic" font-size="13" fill="currentColor" stroke="none">L</text>
+        <text x="79" y="108" style="font-family: KaTeX_Main, var(--font-display)" font-style="normal" font-size="12" fill="currentColor" stroke="none">/</text>
+        <text x="85" y="108" style="font-family: KaTeX_Math, var(--font-display)" font-style="italic" font-size="13" fill="currentColor" stroke="none">g</text>
       </g>
     </template>
     <template v-else-if="subject === 'biology'">

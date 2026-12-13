@@ -164,4 +164,15 @@ figcaption {
   margin: 0;
   color: var(--ink-3);
 }
+
+/* 触屏设备把播放/倍速按钮抬到 44px，便于拇指点按 */
+@media (pointer: coarse), (max-width: 860px) {
+  .diagram-play,
+  .speed-option {
+    min-height: 44px;
+  }
+  .speed-option {
+    min-width: 44px;
+  }
+}
 </style>

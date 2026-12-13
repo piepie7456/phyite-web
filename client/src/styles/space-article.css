@@ -1,0 +1,65 @@
+/* 宇宙专题长文共用的封面与阅读栏 */
+.feature {
+  --column: 46rem;
+  --ink-2: #c3cedb;
+  --ink-3: #a6b4c6;
+}
+.feature .hero {
+  min-height: min(calc(100svh - var(--header-height)), 860px);
+}
+.feature .hero-copy {
+  max-width: var(--maxw);
+  padding-block: clamp(128px, 20svh, 220px) clamp(84px, 12svh, 128px);
+}
+.feature .hero h1 {
+  font-size: clamp(44px, 6.3vw, 86px);
+  line-height: 1.18;
+  text-wrap: balance;
+}
+.feature .hero h1:lang(en) {
+  font-size: clamp(46px, 6vw, 84px);
+  line-height: 1.08;
+}
+.feature .chapter {
+  padding-block: clamp(48px, 6vw, 92px);
+}
+.feature .chapter + .chapter {
+  border-block-start: 1px solid var(--rule);
+}
+.feature .back {
+  position: absolute;
+  inset: 18px auto auto var(--gutter);
+  font: 14px var(--font-sans);
+  padding-inline: 12px;
+  background: #020406a6;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: white;
+}
+@media (max-width: 720px) {
+  .feature {
+    --gutter: clamp(18px, 5.2vw, 32px);
+  }
+  .feature .hero { min-height: 0; background: #03060b; }
+  .feature .hero-media {
+    position: relative;
+    inset: auto;
+    height: clamp(260px, 82vw, 420px);
+  }
+  .feature .hero::after { display: none; }
+  .feature .hero-media::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(#03060b70, transparent 30%, transparent 78%, #03060b);
+  }
+  .feature .hero-copy { padding-block: 16px 40px; }
+  .feature .hero h1 { font-size: clamp(32px, 9vw, 54px); }
+  .feature .hero h1:lang(en) { font-size: clamp(34px, 9.4vw, 56px); }
+  .feature .dek { font-size: 16px; line-height: 1.8; margin-top: 18px; }
+  .feature .meta { margin-top: 18px; letter-spacing: .02em; }
+  .feature .column > p { line-height: 1.85; }
+  .feature .chapter-indicator { max-width: 75vw; }
+  .feature .stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}

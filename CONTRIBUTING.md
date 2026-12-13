@@ -17,7 +17,7 @@ npm run check      # 内容与动画质量检查
 
 ## 添加一个动画（主要贡献方式）
 
-动画是**零依赖、自包含的单个 HTML 文件**：原生 Canvas 2D + requestAnimationFrame，不引入任何外部脚本、样式或字体。
+动画是**零依赖、自包含的单个 HTML 文件**：原生 Canvas 2D + requestAnimationFrame，使用内联脚本、样式和字体。
 
 ### 1. 放置文件
 
@@ -53,7 +53,7 @@ npm run check      # 内容与动画质量检查
 
 ### 3. 动画制作规范
 
-- **自包含**：所有 CSS/JS 内联，不请求外部资源；主站字体不会跨 iframe 继承，界面文字用系统字体回退即可。动画运行在仅 `allow-scripts` 的 sandbox 中，不要依赖 localStorage、Cookie 或网络请求
+- **自包含**：所有 CSS/JS 内联，不请求外部资源；主站字体不会跨 iframe 继承。中文界面跟随系统字体，英文使用内嵌的 Inter。新增动画后运行 `python scripts/embed-animation-font.py`，以更新内嵌字体。动画运行在仅 `allow-scripts` 的 sandbox 中，不要依赖 localStorage、Cookie 或网络请求
 - **画布适配**：处理 `devicePixelRatio`（建议上限 2）与窗口 `resize`；容器宽约 ≤700px 时改为上下分栏布局；Canvas 加 `role="img"`、`aria-label` 与回退文字
 - **交互**：参数用滑块/按钮暴露，操作立即生效；有默认参数，一键可恢复；滑块必须写成 `<label for="id">` + `<input id="id">`
 - **物理正确性**：数值方法写明（如 RK4），近似与局限要在页面上标注（如小角近似、层式电子排布示意）

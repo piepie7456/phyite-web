@@ -1,9 +1,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 const frameInterval = 1000 / 30;
-const maxPixels = 480_000;
-
-export function useDiagramCanvas({ draw, advance, autoplay = () => true }) {
+export function useDiagramCanvas({ draw, advance, autoplay = () => true, maxPixels = 480_000, threshold = 0 }) {
   const canvas = ref(null);
   const playing = ref(false);
   const rate = ref(1);
@@ -16,6 +14,7 @@ export function useDiagramCanvas({ draw, advance, autoplay = () => true }) {
   let elapsed = 0;
   let intersection;
   let resizeObserver;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   function render() {
     if (size) draw(context, elapsed, size);
@@ -65,7 +64,11 @@ export function useDiagramCanvas({ draw, advance, autoplay = () => true }) {
   }
 
   function setAutoplay() {
-    playing.value = autoplay() && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    playing.value = autoplay() && !reducedMotion.matches;
+  }
+
+  function onMotionChange() {
+    if (reducedMotion.matches) playing.value = false;
   }
 
   watch(playing, syncPlayback);
@@ -74,17 +77,23 @@ export function useDiagramCanvas({ draw, advance, autoplay = () => true }) {
     resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(canvas.value);
     if ('IntersectionObserver' in window) {
-      intersection = new IntersectionObserver(([entry]) => {
-        visible = entry.isIntersecting;
+      intersection = new IntersectionObserver(entries => {
+        const entry = entries[entries.length - 1];
+        visible = entry.isIntersecting && entry.intersectionRatio >= threshold;
         if (visible) resize();
         syncPlayback();
-      });
+      }, { threshold });
       intersection.observe(canvas.value);
     } else {
       visible = true;
       resize();
     }
     document.addEventListener('visibilitychange', syncPlayback);
+    reducedMotion.addEventListener('change', onMotionChange);
+    // A paused diagram needs a redraw when the web font replaces the fallback.
+    document.fonts?.ready.then(() => {
+      if (canvas.value && visible) render();
+    });
     setAutoplay();
   });
 
@@ -93,6 +102,7 @@ export function useDiagramCanvas({ draw, advance, autoplay = () => true }) {
     intersection?.disconnect();
     resizeObserver?.disconnect();
     document.removeEventListener('visibilitychange', syncPlayback);
+    reducedMotion.removeEventListener('change', onMotionChange);
   });
 
   return { canvas, playing, rate, render, seek, setAutoplay };

@@ -5,6 +5,7 @@ import SaturnArtwork from '@/components/SaturnArtwork.vue';
 import { skyGuides } from '@/data/cosmos';
 import { earthset } from '@/data/cosmos-hero';
 import { useI18n } from '@/stores/i18n';
+import { vPauseOffscreen } from '@/utils/viewport';
 
 const i18n = useI18n();
 const earthsetSource = 'https://www.nasa.gov/image-article/earthset/';
@@ -13,28 +14,34 @@ const moonwalkSource = 'https://eol.jsc.nasa.gov/SearchPhotos/photo.pl?frame=590
 const quoteParts = computed(() => i18n.t('cosmos.quote').split(/([宇宙])/));
 
 // 滚动进入视口时渐显（首屏之外的区块使用；无 IntersectionObserver 时直接显示）
+const reveals = new WeakMap();
 const vReveal = {
   mounted(el) {
-    if (!('IntersectionObserver' in window)) return;
+    if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     el.classList.add('rv');
-    const io = new IntersectionObserver(([entry]) => {
+    const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
       el.classList.add('rv-in');
-      io.disconnect();
-    }, { threshold: 0.12 });
-    io.observe(el);
+      observer.disconnect();
+    }, { rootMargin: '0px 0px 80px 0px' });
+    observer.observe(el);
+    reveals.set(el, observer);
+  },
+  unmounted(el) {
+    reveals.get(el)?.disconnect();
   },
 };
 </script>
 
 <template>
   <article class="cosmos">
-    <section id="space-top" class="hero" aria-labelledby="space-title" tabindex="-1">
+    <section id="space-top" v-pause-offscreen class="hero" aria-labelledby="space-title" tabindex="-1">
       <div class="hero-media">
         <ResponsiveImage
           fetchpriority="high"
           :sizes="earthset.sizes"
           :srcset="earthset.srcset"
+          :avif-srcset="earthset.avifSrcset"
           :src="earthset.src"
           width="2160"
           height="1440"
@@ -57,18 +64,20 @@ const vReveal = {
             </blockquote>
             <figcaption class="quote-attribution" lang="zh-CN">{{ i18n.t('cosmos.quoteAttribution') }}</figcaption>
           </figure>
-          <a href="#space-solar-system" class="space-button observe-link fade-up" style="--delay: .35s">
-            {{ i18n.t('cosmos.observe') }}
-            <span aria-hidden="true">↓</span>
-          </a>
+          <div class="hero-actions">
+            <a href="#space-solar-system" class="space-button observe-link fade-up" style="--delay: .35s">
+              {{ i18n.t('cosmos.observe') }}
+              <span aria-hidden="true">↓</span>
+            </a>
+            <a class="hero-credit" :href="earthsetSource" target="_blank" rel="noopener noreferrer" :title="i18n.t('cosmos.earthsetCredit')">
+              {{ i18n.t('cosmos.earthset') }} <span aria-hidden="true">↗</span>
+            </a>
+          </div>
         </div>
-        <a class="hero-credit" :href="earthsetSource" target="_blank" rel="noopener noreferrer" :title="i18n.t('cosmos.earthsetCredit')">
-          {{ i18n.t('cosmos.earthset') }} <span aria-hidden="true">↗</span>
-        </a>
       </div>
     </section>
 
-    <section id="space-solar-system" class="solar-section" aria-labelledby="space-solar-title" tabindex="-1">
+    <section id="space-solar-system" v-pause-offscreen class="solar-section" aria-labelledby="space-solar-title" tabindex="-1">
       <div class="starfield" aria-hidden="true"></div>
       <div class="container solar-layout">
         <div v-reveal class="solar-copy">
@@ -102,7 +111,7 @@ const vReveal = {
                 v-bind="guide.image"
                 loading="lazy"
                 decoding="async"
-                sizes="auto, (max-width: 510px) 92vw, (max-width: 850px) 44vw, min(30vw, 370px)"
+                sizes="auto, (max-width: 600px) 92vw, (max-width: 940px) 40vw, min(30vw, 370px)"
                 :alt="i18n.t(`cosmos.sky.${guide.id}.alt`)"
               />
               <figcaption v-if="guide.photo">
@@ -134,9 +143,7 @@ const vReveal = {
               <p class="quote-translation" lang="en">{{ i18n.t('cosmos.mission.quoteOriginal') }}</p>
             </blockquote>
             <figcaption class="quote-attribution">
-              <a class="quote-credit" :href="firstStepSource" target="_blank" rel="noopener noreferrer">
                 {{ i18n.t('cosmos.mission.quoteCredit') }}
-              </a>
             </figcaption>
           </figure>
           <RouterLink class="space-button mission-link" :to="{ name: 'space-apollo-11' }">
@@ -189,13 +196,21 @@ const vReveal = {
 </template>
 
 <style scoped>
+@font-face {
+  font-family: 'Cosmos Quote Serif';
+  src: url('../assets/fonts/cosmos-quotes-serif.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+}
+
 .cosmos {
   --space-bg: #020406;
   --space-panel: #070b11;
   --space-panel-2: #0d131b;
   --space-text: #f4f6f8;
-  --space-muted: #a5afbb;
-  --space-dim: #8a96a3;
+  --space-muted: #bcc7d4;
+  --space-dim: #9daebe;
   --space-line: rgba(255, 255, 255, .16);
   --space-line-strong: rgba(255, 255, 255, .38);
   --nasa-red: #fc3d21;
@@ -238,8 +253,8 @@ const vReveal = {
 /* 滚动渐显 */
 .rv {
   opacity: 0;
-  transform: translateY(28px);
-  transition: opacity .9s var(--ease), transform .9s var(--ease);
+  transform: translateY(16px);
+  transition: opacity .55s var(--ease), transform .55s var(--ease);
 }
 .rv-in {
   opacity: 1;
@@ -292,14 +307,14 @@ const vReveal = {
 .hero-media {
   position: absolute;
   z-index: 0;
-  inset: 0 0 0 26%;
+  inset: 0 0 0 36%;
   overflow: hidden;
 }
 .hero-media :deep(img) {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 40% 54%;
+  object-position: 20% 54%;
 }
 .hero-media::after {
   position: absolute;
@@ -314,11 +329,11 @@ const vReveal = {
   z-index: 2;
   display: grid;
   align-items: end;
-  min-height: clamp(610px, calc(100svh - var(--header-height)), 880px);
-  padding-block: 80px clamp(98px, 14vh, 154px);
+  min-height: max(560px, calc(100svh - var(--header-height)));
+  padding-block: 80px clamp(130px, 19svh, 220px);
 }
 .hero-copy {
-  width: min(640px, 68%);
+  width: min(640px, 59%);
 }
 .hero-copy,
 .mission-copy {
@@ -357,7 +372,7 @@ h3 {
 .quote-text {
   margin-block-start: 13px;
   color: var(--space-text);
-  font-family: var(--font-serif-cn);
+  font-family: 'Cosmos Quote Serif', var(--font-serif-cn);
   font-size: min(52px, 7.6cqi);
   font-weight: 600;
   line-height: 1.5;
@@ -386,9 +401,14 @@ h3 {
   font-size: 15px;
   letter-spacing: .08em;
 }
+.hero-actions {
+  margin-block-start: 32px;
+}
 .observe-link {
   --space-arrow-shift: translateY(3px);
-  margin-block-start: 32px;
+  background-color: var(--button-fill, #f4f6f8);
+  color: #070b11;
+  min-width: 170px;
 }
 .hero-credit {
   position: absolute;
@@ -453,6 +473,10 @@ h3 {
   position: relative;
   animation: float 9s ease-in-out infinite alternate;
 }
+.offscreen .starfield,
+.offscreen .solar-stage :deep(.solar-art) {
+  animation-play-state: paused;
+}
 @keyframes float {
   to { transform: translate3d(0, -10px, 0); }
 }
@@ -466,7 +490,7 @@ h3 {
     0 0 0 clamp(22px, 2.8vw, 40px) rgba(131, 188, 255, .025);
 }
 .solar-copy h2 {
-  font-size: clamp(48px, 6.4vw, 92px);
+  font-size: clamp(36px, 4.7vw, 66px);
   line-height: 1.02;
   text-wrap: balance;
 }
@@ -513,7 +537,7 @@ h3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(16px, 2vw, 26px);
-  counter-reset: guide;
+
 }
 .sky-card {
   position: relative;
@@ -525,22 +549,6 @@ h3 {
   border-radius: 0;
   background: linear-gradient(180deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, .012) 44%), #080c12;
   box-shadow: none;
-}
-.sky-card::before {
-  position: absolute;
-  z-index: 3;
-  top: 12px;
-  left: 12px;
-  padding: 3px 7px 3px 8px;
-  border-left: 3px solid var(--nasa-red);
-  background: rgba(2, 4, 6, .82);
-  color: var(--space-text);
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: .18em;
-  line-height: 1.5;
-  content: '0' counter(guide);
-  counter-increment: guide;
 }
 .sky-media {
   position: relative;
@@ -561,7 +569,7 @@ h3 {
   aspect-ratio: 1160 / 680;
   object-fit: cover;
   background: #05070b;
-  filter: saturate(.88) contrast(1.08);
+
 }
 .sky-media figcaption {
   position: absolute;
@@ -575,7 +583,7 @@ h3 {
   display: flex;
   flex: 1;
   flex-direction: column;
-  padding: 12px clamp(17px, 2.2vw, 26px) 22px;
+  padding: 22px clamp(18px, 2vw, 26px) 24px;
 }
 .sky-copy h3 {
   font-size: clamp(21px, 2vw, 27px);
@@ -583,7 +591,7 @@ h3 {
   letter-spacing: 0;
 }
 .sky-copy p {
-  margin-block: 10px 14px;
+  margin-block: 12px 24px;
   color: var(--space-muted);
   font-size: 15px;
 }
@@ -594,13 +602,12 @@ h3 {
 .guide-link {
   gap: 10px;
   align-self: flex-start;
-  min-height: 40px;
+  min-height: 44px;
   margin-block-start: auto;
   padding: 8px 14px;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 800;
   letter-spacing: .04em;
-  text-transform: uppercase;
 }
 .mission {
   position: relative;
@@ -609,8 +616,8 @@ h3 {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 1fr auto;
   min-height: clamp(440px, 45vw, 820px);
-  border-block: 1px solid var(--space-line);
-  background: #000;
+  border-block-start: 1px solid var(--space-line);
+  background: var(--space-bg);
 }
 .mission-photo {
   position: relative;
@@ -628,8 +635,8 @@ h3 {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(90deg, #000, rgba(0, 0, 0, .72) 11%, rgba(0, 0, 0, .16) 28%, transparent 44%),
-    linear-gradient(0deg, #000, rgba(0, 0, 0, .28) 7%, transparent 18%),
+    linear-gradient(90deg, var(--space-bg), rgba(2, 4, 6, .72) 11%, rgba(2, 4, 6, .16) 28%, transparent 44%),
+    linear-gradient(0deg, var(--space-bg), rgba(2, 4, 6, .68) 8%, transparent 32%),
     linear-gradient(180deg, rgba(0, 0, 0, .52), transparent 13%);
   content: '';
   pointer-events: none;
@@ -641,7 +648,7 @@ h3 {
   padding-block: clamp(58px, 7vw, 108px) clamp(58px, 6vw, 92px);
 }
 .mission-copy {
-  width: min(550px, 43%);
+  width: min(550px, 47%);
   color: var(--space-text);
 }
 .mission-copy h2 {
@@ -651,7 +658,7 @@ h3 {
   text-shadow: 0 2px 12px #010203;
 }
 .mission-quote .quote-text {
-  font-size: min(50px, 8.6cqi);
+  font-size: min(42px, 8.3cqi);
   line-height: 1.37;
   letter-spacing: .01em;
   white-space: nowrap;
@@ -659,11 +666,6 @@ h3 {
 .mission-quote .quote-translation {
   font-size: clamp(19px, 5.9cqi, 29px);
   text-wrap: balance;
-}
-.quote-credit:hover {
-  color: var(--space-text);
-  text-decoration: underline;
-  text-underline-offset: 4px;
 }
 .mission-link {
   margin-block-start: 26px;
@@ -681,7 +683,6 @@ h3 {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   overflow: hidden;
-  border-block-start: 1px solid var(--space-line);
   background: var(--space-bg);
 }
 .achievements-photo,
@@ -691,10 +692,12 @@ h3 {
 }
 .achievements-photo {
   z-index: 0;
+  background: #030508;
 }
 .achievements-photo :deep(img) {
   width: 100%;
-  height: clamp(360px, 56.25vw, 920px);
+  height: 100%;
+  min-height: clamp(360px, 56.25vw, 920px);
   object-fit: cover;
   object-position: center bottom;
 }
@@ -703,8 +706,8 @@ h3 {
   inset: 0;
   background:
     radial-gradient(ellipse 62% 43% at 15% 14%, rgba(2, 4, 6, .54), transparent 80%),
-    linear-gradient(180deg, var(--space-bg), rgba(2, 4, 6, .62) 8%, transparent 40%),
-    linear-gradient(0deg, var(--space-bg), rgba(2, 4, 6, .62) 6%, transparent 19%);
+    linear-gradient(180deg, var(--space-bg), rgba(2, 4, 6, .72) 10%, rgba(2, 4, 6, .18) 32%, transparent 48%),
+    linear-gradient(0deg, var(--space-bg), rgba(2, 4, 6, .7) 10%, transparent 30%);
   content: '';
   pointer-events: none;
 }
@@ -716,14 +719,22 @@ h3 {
 .achievements-heading h2 {
   max-width: 10em;
   color: var(--space-text);
-  font-size: clamp(42px, 7vw, 96px);
+  font-size: clamp(36px, 4.7vw, 66px);
   line-height: 1.04;
   text-shadow: 0 2px 24px rgba(2, 4, 6, .88);
 }
-@media (max-width: 850px) {
-  .sky-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.achievements-intro {
+  max-width: min(26em, 43%);
+  margin-block: 20px 28px;
+  color: #d9e1ec;
+  font-size: clamp(16px, 1.4vw, 19px);
+  line-height: 1.85;
+}
+.achievements-heading { padding-block-end: 40px; }
+@media (max-width: 940px) {
+  .sky-grid { grid-template-columns: 1fr; }
+  .sky-card { display: grid; grid-template-columns: 42% 1fr; }
+  .sky-media :deep(img) { height: 100%; }
 }
 @media (max-width: 720px) {
   .hero-media {
@@ -739,9 +750,9 @@ h3 {
       linear-gradient(0deg, #000, transparent 39%);
   }
   .hero-layout {
+    display: block;
     min-height: 0;
-    gap: 28px;
-    padding-block: clamp(218px, 64vw, 390px) 26px;
+    padding-block: clamp(218px, 64vw, 390px) 32px;
   }
   .hero-copy,
   .mission-copy {
@@ -750,11 +761,20 @@ h3 {
   .hero-quote .quote-translation {
     white-space: normal;
   }
-  .observe-link {
+  .hero-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
     margin-block-start: 24px;
   }
   .hero-credit {
     position: static;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 44px;
     padding-inline: 12px 0;
     border-inline-end: 0;
     border-inline-start: 3px solid var(--nasa-red);
@@ -762,9 +782,9 @@ h3 {
   }
   .solar-layout {
     grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
+    gap: 32px;
     min-height: 0;
-    padding-block: 24px 48px;
+    padding-block: 40px 52px;
   }
   .solar-stage {
     grid-row: 1;
@@ -781,27 +801,34 @@ h3 {
   }
   .mission-photo::after {
     background:
-      linear-gradient(180deg, #000, transparent 14%),
-      linear-gradient(0deg, #000, transparent 20%);
+      linear-gradient(180deg, var(--space-bg), transparent 18%),
+      linear-gradient(0deg, var(--space-bg), rgba(2, 4, 6, .6) 9%, transparent 32%);
   }
   .mission-layout {
-    padding-block: 26px 28px;
+    padding-block: 48px 20px;
   }
   .mission-caption {
     align-self: end;
     padding-block-end: 12px;
   }
-  .achievements-photo :deep(img) {
-    height: clamp(260px, 82vw, 440px);
-  }
+  .achievements-heading { padding-block: 48px 0; }
+  .achievements-intro { max-width: 36em; margin-block: 16px 22px; }
+  .achievements-photo { grid-area: 2 / 1; }
+  .achievements-photo :deep(img) { min-height: 0; height: 72vw; }
+  .solar-actions { justify-items: stretch; gap: 12px; }
+  .hero-quote .quote-translation { font-size: clamp(17px, 4.8vw, 23px); }
+  .mission-copy h2 { line-height: 1.16; }
+  .sky-copy { padding: 20px; }
+  .guide-link { align-self: stretch; }
+
 }
 @media (prefers-reduced-motion: reduce) {
   .solar-stage :deep(.solar-art), .starfield { animation: none; }
   .rv { opacity: 1; transform: none; }
 }
-@media (max-width: 510px) {
-  .sky-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
+@media (max-width: 600px) {
+  .sky-card { display: flex; }
+  .sky-media :deep(img) { height: auto; aspect-ratio: 16 / 10; }
+  .sky-grid { gap: 24px; }
 }
 </style>

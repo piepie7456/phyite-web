@@ -10,7 +10,7 @@ const route = useRoute();
 const i18n = useI18n();
 const isCosmos = computed(() => route.name === 'discovery-space');
 const isSolarViewer = computed(() => route.name === 'space-solar-viewer');
-const isCosmosTheme = computed(() => isCosmos.value || isSolarViewer.value || ['space-planets', 'space-how-it-works', 'space-navigation', 'space-gallery', 'space-apollo-11', 'space-achievements'].includes(route.name));
+const isCosmosTheme = computed(() => isCosmos.value || isSolarViewer.value || ['space-planets', 'space-how-it-works', 'space-models', 'space-navigation', 'space-gallery', 'space-apollo-11', 'space-achievements'].includes(route.name));
 const CosmosFooter = defineAsyncComponent(() => import('@/components/CosmosFooter.vue'));
 
 // 语言切换时，用路由 meta 刷新标题与描述（自设元信息的页面由其 watchEffect 处理）
@@ -21,7 +21,7 @@ watch(() => i18n.locale, () => {
 
 <template>
   <a class="skip-link" href="#main">{{ i18n.t('a11y.skip') }}</a>
-  <SiteHeader v-if="!isSolarViewer" :class="{ 'cosmos-theme': isCosmosTheme }" />
+  <SiteHeader v-if="!isSolarViewer" :cosmos="isCosmosTheme" :class="{ 'cosmos-theme': isCosmosTheme }" />
   <main id="main" tabindex="-1" :class="{ 'cosmos-theme': isCosmosTheme }">
     <RouterView v-slot="{ Component, route: r }">
       <component :is="Component" :key="r.path" />

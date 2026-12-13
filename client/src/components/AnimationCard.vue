@@ -60,10 +60,12 @@ const view = computed(() => localized(props.item, i18n.isEn));
   overflow: hidden;
   transition: transform 0.4s var(--ease), box-shadow 0.4s var(--ease), border-color 0.3s;
 }
-a.anim-card:hover {
-  transform: translateY(-4px);
-  border-color: color-mix(in srgb, var(--c) 45%, var(--rule));
-  box-shadow: var(--shadow-lift);
+@media (hover: hover) {
+  a.anim-card:hover {
+    transform: translateY(-4px);
+    border-color: color-mix(in srgb, var(--c) 45%, var(--rule));
+    box-shadow: var(--shadow-lift);
+  }
 }
 
 /* 首页精选：沿用学科框栏的纸卡语言 */

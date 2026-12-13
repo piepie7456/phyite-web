@@ -1,4 +1,4 @@
-"""Refresh the two self-hosted Chinese fonts with the site's current character set.
+"""Refresh the self-hosted Chinese serif font with the site's current character set.
 
 Run with Python and fontTools[woff] after adding site copy. Network access is
 only needed to refresh these assets, which are checked in for offline builds.
@@ -15,7 +15,6 @@ from fontTools import subset
 ROOT = Path(__file__).resolve().parents[1] / "client"
 UPSTREAM = "https://raw.githubusercontent.com/google/fonts/main/ofl"
 FAMILIES = {
-    "notosanssc": ("NotoSansSC", "noto-sans-sc"),
     "notoserifsc": ("NotoSerifSC", "noto-serif-sc"),
 }
 

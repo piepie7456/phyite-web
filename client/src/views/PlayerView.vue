@@ -143,7 +143,7 @@ watchEffect(() => {
     </header>
 
     <div ref="frameWrap" class="stage-frame" :aria-busy="!loaded && !failed">
-      <div v-if="!loaded && !failed" class="loading hand" role="status">{{ i18n.t('player.loading') }}</div>
+      <div v-if="!loaded && !failed" class="loading" role="status">{{ i18n.t('player.loading') }}</div>
       <div v-if="failed" class="load-error" role="alert">
         <p class="hand">{{ i18n.t('player.loadError') }}</p>
         <div class="load-actions">

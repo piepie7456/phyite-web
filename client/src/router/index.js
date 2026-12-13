@@ -21,11 +21,13 @@ function preloadEarthset() {
   const link = document.createElement('link');
   if (!('imageSrcset' in link)) return;
 
-  // 与首图使用相同的候选，让浏览器在加载路由组件时开始请求图片。
+  // 预加载 AVIF 候选：与 <picture> 实际选择的文件一致，避免同时下载 WebP 和 AVIF 两份。
+  // 不支持 AVIF 的浏览器会忽略这条 type，不影响正常加载。
   link.rel = 'preload';
   link.as = 'image';
+  link.type = 'image/avif';
   link.fetchPriority = 'high';
-  link.imageSrcset = earthset.srcset;
+  link.imageSrcset = earthset.avifSrcset;
   link.imageSizes = earthset.sizes;
   document.head.append(link);
   earthsetPreload = link;
@@ -113,8 +115,20 @@ const router = createRouter({
         discovery: true,
         title: '太阳系如何运作',
         titleEn: 'How the Solar System Works',
-        description: '从中心火、地心说和第谷体系，到日心说、开普勒三定律与牛顿万有引力。',
-        descriptionEn: 'Follow the history of planetary motion from early models to Kepler’s laws, Newtonian gravity and the evidence for Earth’s orbit.',
+        description: '从屈原的《天问》出发，对照地心、日心与第谷体系，用火星逆行、金星相位和恒星视差检验地球是否在运动。',
+        descriptionEn: 'Compare Ptolemy, Copernicus and Tycho using retrograde Mars, the phases of Venus and stellar parallax.',
+      },
+    },
+    {
+      path: '/discover/space/solar-system/how-it-works/models',
+      name: 'space-models',
+      component: () => import('@/views/CosmicModelsView.vue'),
+      meta: {
+        discovery: true,
+        title: '古人怎样想象宇宙',
+        titleEn: 'Eight Visions of the Cosmos',
+        description: '比较中心火、同心天球、地球自转、卡佩拉体系、无限宇宙与中国古代的盖天、浑天、宣夜三说。',
+        descriptionEn: 'Compare eight historical pictures of the universe, from the central fire to three early Chinese cosmologies.',
       },
     },
     {
@@ -185,15 +199,17 @@ const router = createRouter({
     },
   ],
   scrollBehavior: (to, from, saved) => {
-    if (saved) return saved;
+    if (saved) return { ...saved, behavior: 'instant' };
     if (to.name === 'explore' && from.name === 'explore' && to.hash === from.hash) return false;
     if (to.hash) {
       const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       const el = document.getElementById(to.hash.slice(1));
+      // 延伸阅读按需挂载，组件就绪后会定位到对应章节。
+      if (!el && to.name === 'space-how-it-works') return false;
       const top = el ? Number.parseFloat(getComputedStyle(el).scrollMarginTop) || 0 : 0;
-      return { el: el ?? to.hash, top, behavior: reduce ? 'auto' : 'smooth' };
+      return { el: el ?? to.hash, top, behavior: reduce || from.path !== to.path ? 'instant' : 'smooth' };
     }
-    return { top: 0 };
+    return { top: 0, behavior: 'instant' };
   },
 });
 

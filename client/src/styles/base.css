@@ -19,7 +19,6 @@ body {
   font-size: 16px;
   line-height: 1.7;
   -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
 }
 
 /* paper: subtle fibre noise + faint graph-paper grid */
@@ -38,6 +37,14 @@ body::before {
     radial-gradient(ellipse at 20% 0%, rgba(255, 255, 255, 0.55), transparent 60%),
     radial-gradient(ellipse at 100% 100%, rgba(184, 145, 58, 0.08), transparent 55%);
   background-size: 220px 220px, 28px 28px, 28px 28px, 100% 100%, 100% 100%;
+}
+
+body:has(main.cosmos-theme) {
+  background-color: #020406;
+  color-scheme: dark;
+}
+body:has(main.cosmos-theme)::before {
+  content: none;
 }
 
 a {
@@ -130,6 +137,7 @@ p {
   background: var(--rule);
 }
 .section-label b {
+  white-space: nowrap;
   font-style: normal;
   font-weight: 600;
   color: var(--gold);
@@ -192,7 +200,7 @@ p {
 .fade-up {
   opacity: 0;
   transform: translateY(14px);
-  animation: fade-up 0.9s var(--ease) forwards;
+  animation: fade-up 0.58s var(--ease) forwards;
   animation-delay: var(--delay, 0s);
 }
 @keyframes fade-up {

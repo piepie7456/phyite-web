@@ -324,8 +324,9 @@ onBeforeUnmount(() => chapterObserver?.disconnect());
   padding: 7px 14px;
   border: 1px solid var(--rule);
   border-radius: 999px;
-  background: rgba(3, 6, 11, .72);
-  backdrop-filter: blur(8px);
+  /* 不使用 backdrop-filter：固定定位的模糊层会在每次滚动时重新采样背景，低端设备上很贵。
+     改用更实的半透明底，观感几乎一致。 */
+  background: rgba(3, 6, 11, .88);
   color: var(--ink-2);
   font-family: var(--font-sans);
   font-size: 12px;
@@ -701,9 +702,6 @@ onBeforeUnmount(() => chapterObserver?.disconnect());
   .big-numbers {
     grid-template-columns: minmax(0, 1fr);
   }
-  .hero {
-    min-height: 88vh;
-  }
   .back {
     inset-block-start: 16px;
   }
@@ -717,3 +715,4 @@ onBeforeUnmount(() => chapterObserver?.disconnect());
   }
 }
 </style>
+<style scoped src="../styles/space-article.css"></style>
