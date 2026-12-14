@@ -36,8 +36,8 @@ onBeforeUnmount(stop);
       <p>
         {{
           tr(
-            '假设地面匀速向右移动。你向上抛球，球离手后，会不会被地面甩在身后？',
-            'Imagine the ground moving steadily to the right. Toss a ball straight up. Will the ground move on without it?',
+            '地面匀速向右，试着竖直抛球。',
+            'Toss a ball straight up as the ground moves to the right.',
           )
         }}
       </p>
@@ -100,8 +100,8 @@ onBeforeUnmount(stop);
       <p>
         {{
           tr(
-            '把进度拖到最后。球离手时已经有和你相同的水平速度，所以它回到手边。这个近似忽略了空气阻力和地球自转带来的微小偏转。',
-            'Scrub to the end. The ball already shares your horizontal velocity at release, so it returns to your hand. This approximation neglects drag and small effects of Earth’s rotation.',
+            '球离手时已有你的水平速度，仍会落回手边。忽略空气阻力和自转造成的微小偏转。',
+            'The ball keeps your horizontal speed. Drag and small rotational effects are omitted.',
           )
         }}
       </p>
@@ -111,8 +111,8 @@ onBeforeUnmount(stop);
       <p>
         {{
           tr(
-            '伸出拇指，交替闭上左右眼。拇指相对远处的景物移动了。如果地球绕太阳转，相隔半年看同一颗近星，也该看到这种错位。',
-            'Hold up your thumb and alternate eyes. It shifts against the background. A nearby star should also shift if we observe it from opposite ends of Earth’s orbit.',
+            '相隔半年看同一颗近星，背景会错开多少？',
+            'How far does a nearby star appear to shift in six months?',
           )
         }}
       </p>
@@ -165,8 +165,8 @@ onBeforeUnmount(stop);
       <p>
         {{
           tr(
-            '把近星推远，两个投影就靠拢了。图中夸大了视差。早期仪器测不到这种微小偏移，当时很难判断是地球没动，还是恒星太远。',
-            'Move the star farther away and its two projections draw closer. Parallax is exaggerated here. Early instruments could not tell a stationary Earth from an extremely distant star.',
+            '恒星越远，视差越小。早期仪器测不出这种位移，图中已放大。',
+            'Greater distance means smaller parallax. Early instruments missed this tiny shift, exaggerated here.',
           )
         }}
       </p>

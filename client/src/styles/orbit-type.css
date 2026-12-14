@@ -9,7 +9,7 @@
 }
 
 .atlas, .models {
-  --font-serif-cn: 'Orbit Serif', var(--font-sans);
+  --font-serif-cn: 'Orbit Serif', 'Noto Serif SC', var(--font-sans);
   --font-display: 'Cormorant Garamond', var(--font-serif-cn);
 }
 .atlas .feature {

@@ -259,7 +259,7 @@ function selectLang(lang) {
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   .header.cosmos-theme,
   .header.cosmos-theme.scrolled {
-    background: rgba(5, 11, 19, .48);
+    background: rgba(5, 11, 19, .36);
     -webkit-backdrop-filter: blur(14px) saturate(130%);
     backdrop-filter: blur(14px) saturate(130%);
   }

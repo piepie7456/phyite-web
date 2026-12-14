@@ -23,13 +23,37 @@ const followSun = ref(false);
 const epi = props.scene === 'epicycle';
 const focus = ref('');
 const trace = ref(true);
+const marsView = ref('both');
+const explanations = computed(() => [
+  {
+    id: 'helio',
+    title: tr('日心说', 'Heliocentric'),
+    text: tr('地球从内圈超越火星', 'Earth overtakes Mars on the inner orbit'),
+  },
+  {
+    id: 'geo',
+    title: tr('地心说', 'Geocentric'),
+    text: tr('圆心 P 沿均轮走，火星绕 P 转', 'P follows the deferent. Mars circles P.'),
+  },
+]);
+const marsGuide = computed(() => {
+  if (marsView.value === 'helio') {
+    return tr('蓝色和橙色箭头分别表示地球和火星接下来 26 天的路程。看白线何时向右转。', 'Blue and orange arrows show 26 days of travel for Earth and Mars. Watch the white line turn right.');
+  }
+  if (marsView.value === 'geo') {
+    return tr('金箭头表示 P 沿均轮前进，绿箭头表示火星绕 P 的运动。橙色点迹是两种运动合成的结果。', 'Gold shows P moving along the deferent. Green shows Mars moving around P. The orange trail combines the two motions.');
+  }
+  return tr('白线从地球指向火星。注意两条视线怎样一起转向。', 'Each white line points from Earth to Mars. Watch them reverse together.');
+});
+const marsDaysPerSecond = 2 * span / 8;
 const parameter = ref(epi ? 0.55 : 0.32);
 const progress = ref(mars ? -span : epi ? 105 : 58);
 const start = progress.value;
+const atEnd = computed(() => mars && progress.value >= span);
 const stop = mars ? span : 360;
 const stops = [-span, -station, 0, station, span];
 const names = computed(() =>
-  tr(['顺行', '第一次留', '冲日', '第二次留', '顺行'], ['Direct', 'Station I', 'Opposition', 'Station II', 'Direct']),
+  tr(['追近', '第一次留', '冲日', '第二次留', '远离'], ['Approach', 'Station I', 'Opposition', 'Station II', 'Ahead']),
 );
 const readout = computed(() => positions(progress.value));
 const sweep = computed(() => {
@@ -45,6 +69,22 @@ const status = computed(() => {
   if (Math.abs(readout.value.speed) < 0.005) return tr('留 · 转向', 'Station');
   return readout.value.speed < 0 ? tr('逆行 · 向西 →', 'Retrograde · W →') : tr('← 顺行 · 向东', '← Direct · E');
 });
+const pursuit = computed(() => {
+  const day = progress.value;
+  if (marsView.value === 'both' && Math.abs(day) < .5) return tr('冲日当天，地球正超越火星，右图的火星也转到本轮最内侧。', 'At opposition, Earth passes Mars on the left. On the right, Mars reaches the innermost point of the epicycle.');
+  if (Math.abs(day + station) < .5) return tr('第一次留，火星看似停了下来，即将向西。', 'First station. Mars appears to pause before heading west.');
+  if (Math.abs(day - station) < .5) return tr('第二次留，逆行结束，火星即将恢复顺行。', 'Second station. The westward drift ends here.');
+  if (marsView.value === 'geo') {
+    if (day < -station) return tr('火星逐渐转到本轮内侧，视线向左转得越来越慢。', 'Mars approaches the inside of its epicycle. The sightline turns left more slowly.');
+    if (day > station) return tr('火星离开本轮内侧，视线重新向左转。', 'Mars leaves the inner arc and the sightline turns left again.');
+    return tr('火星在本轮内侧向右的运动超过了 P 向左的运动，视线转向右边。', 'On the inner arc, Mars moves right faster than P moves left. The sightline swings right.');
+  }
+  if (day < -station) return tr('地球追近，火星向左移动得越来越慢。', 'Earth gains on Mars. Its apparent drift to the left slows.');
+  if (day > station) return tr('地球拉开距离，火星又向左移动。', 'Earth pulls ahead. Mars drifts left again.');
+  if (Math.abs(day) < .5) return tr('冲日，地球正好在太阳和火星之间，火星看起来退得最快。', 'At opposition Earth is between the Sun and Mars. The apparent reversal is fastest.');
+  if (marsView.value === 'both') return tr('左图中地球超越火星，右图中火星转到本轮内侧。两条视线都在向右转。', 'Earth overtakes Mars on the left. Mars rounds the inside of its epicycle on the right. Both sightlines turn right.');
+  return tr('地球从内圈超越，视线向右转。火星看似倒退，公转方向没变。', 'Earth overtakes Mars. The sightline sweeps right, making Mars appear to reverse.');
+});
 const days = computed(() => {
   const n = Math.round(progress.value);
   if (!n) return tr('冲日', 'Opposition');
@@ -54,10 +94,10 @@ const days = computed(() => {
 });
 const { canvas, playing, rate, render, seek } = useDiagramCanvas({
   maxPixels: mars ? 1_000_000 : 540_000,
-  threshold: mars ? 0.35 : 0,
+  threshold: mars ? 0.6 : 0,
   advance(time, dt) {
     if (world) return;
-    const next = progress.value + dt * (mars ? 11 : 21);
+    const next = progress.value + dt * (mars ? marsDaysPerSecond : epi ? 42 : 32);
     if (mars && next >= span) {
       progress.value = span;
       playing.value = false;
@@ -66,7 +106,7 @@ const { canvas, playing, rate, render, seek } = useDiagramCanvas({
   draw(g, elapsed, size) {
     if (tycho) drawTycho(g, size, elapsed, focus.value, i18n.isEn, followSun.value);
     else if (world) drawWorld(g, size, props.scene, elapsed, focus.value, i18n.isEn);
-    else if (mars) drawComparison(g, size, progress.value, i18n.isEn, trace.value);
+    else if (mars) drawComparison(g, size, progress.value, i18n.isEn, trace.value, marsView.value);
     else drawMechanism(g, size, props.scene, (progress.value * TAU) / 360, parameter.value, i18n.isEn);
   },
 });
@@ -77,7 +117,7 @@ function jump(value) {
   render();
 }
 function play() {
-  if (mars && progress.value === span) progress.value = -span;
+  if (atEnd.value) progress.value = -span;
   playing.value = !playing.value;
 }
 function reset() {
@@ -87,9 +127,10 @@ function reset() {
   parameter.value = epi ? 0.55 : 0.32;
   rate.value = 1;
   trace.value = true;
+  marsView.value = 'both';
   jump(start);
 }
-watch([focus, followSun, parameter, trace, () => i18n.isEn], render);
+watch([focus, followSun, parameter, trace, marsView, () => i18n.isEn], render);
 let disposed = false;
 imageReady.then(() => {
   if (!disposed) render();
@@ -103,29 +144,7 @@ onBeforeUnmount(() => {
   <div class="stage" :class="{ comparison: mars, world }">
     <div class="copy" v-if="!mars">
       <div><slot /></div>
-      <div v-if="world" class="selection">
-        <p class="hint">
-          {{
-            tycho
-              ? tr('点选天体，找出它的绕转中心', 'Select a body and find its center of motion')
-              : tr('由内向外 · 点选天体高亮轨道', 'Inside out · Select a body to highlight its orbit')
-          }}
-        </p>
-        <div class="order">
-          <button
-            v-for="name in world"
-            :key="name"
-            type="button"
-            :aria-pressed="focus === name"
-            :style="{ '--tint': bodies[name][2] }"
-            @click="focus = focus === name ? '' : name"
-          >
-            {{ bodies[name][+i18n.isEn] }}
-            <small v-if="name === 'earth' && scene === 'helio'">{{ tr('＋月球', ' + Moon') }}</small>
-          </button>
-        </div>
-        <slot name="plate" />
-      </div>
+      <slot v-if="world" name="plate" />
       <div v-else class="parameter">
         <label>
           <span>
@@ -158,6 +177,25 @@ onBeforeUnmount(() => {
       </div>
     </div>
     <figure>
+      <template v-if="mars">
+        <p class="guide">{{ marsGuide }}</p>
+        <div class="mars-columns" :class="{ solo: marsView !== 'both' }">
+          <button v-for="item in explanations" v-show="marsView === 'both' || item.id === marsView"
+            :key="item.id" type="button" :aria-expanded="marsView === item.id"
+            :title="marsView === 'both' ? tr('单独查看', 'Expand view') : tr('返回双栏', 'Back to both models')"
+            @click="marsView = marsView === 'both' ? item.id : 'both'">
+            <strong>
+              {{ item.title }}
+              <svg v-if="marsView === 'both'" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"
+                fill="none" stroke="currentColor" stroke-width="1.4">
+                <path d="M9 2h5v5M14 2 9 7M7 14H2V9m0 5 5-5"/>
+              </svg>
+              <small v-else>← {{ tr('返回双栏', 'Back to both models') }}</small>
+            </strong>
+            <span>{{ item.text }}</span>
+          </button>
+        </div>
+      </template>
       <div v-if="tycho" class="frames">
         <button
           v-for="mode in [false, true]"
@@ -168,8 +206,8 @@ onBeforeUnmount(() => {
           {{ mode ? tr('固定太阳', 'Fix the Sun') : tr('固定地球 · 第谷', 'Fix Earth · Tycho') }}
         </button>
       </div>
-      <div class="screen">
-        <canvas ref="canvas" role="img" :aria-label="description">{{ description }}</canvas>
+      <div class="screen" :class="{ split: mars && marsView === 'both' }">
+        <canvas ref="canvas" role="img" :aria-label="mars && marsView !== 'both' ? marsGuide : description">{{ description }}</canvas>
       </div>
       <figcaption>
         <div v-if="mars" class="reading">
@@ -180,12 +218,13 @@ onBeforeUnmount(() => {
             {{ Math.abs(readout.speed) < 0.005 ? '0.00' : readout.speed.toFixed(2) }}°/{{ tr('天', 'day') }}
           </span>
         </div>
+        <p v-if="mars" class="pursuit">{{ pursuit }}</p>
         <div class="tools">
           <button type="button" class="play" @click="play">
             <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true">
               <path :d="playing ? 'M3 2h3v12H3z M10 2h3v12h-3z' : 'M3 1l11 7-11 7z'" />
             </svg>
-            {{ playing ? tr('暂停', 'Pause') : tr('播放', 'Play') }}
+            {{ playing ? tr('暂停', 'Pause') : atEnd ? tr('重播', 'Replay') : tr('播放', 'Play') }}
           </button>
           <input
             v-if="!world"
@@ -255,6 +294,28 @@ onBeforeUnmount(() => {
           }}
         </p>
         <slot v-else name="legend" />
+        <div v-if="world" class="selection">
+          <p class="hint">
+            {{
+              tycho
+                ? tr('点选天体，找出它的绕转中心', 'Select a body and find its center of motion')
+                : tr('由内向外 · 点选天体高亮轨道', 'Inside out · Select a body to highlight its orbit')
+            }}
+          </p>
+          <div class="order">
+            <button
+              v-for="name in world"
+              :key="name"
+              type="button"
+              :aria-pressed="focus === name"
+              :style="{ '--tint': bodies[name][2] }"
+              @click="focus = focus === name ? '' : name"
+            >
+              {{ bodies[name][+i18n.isEn] }}
+              <small v-if="name === 'earth' && scene === 'helio'">{{ tr('＋月球', ' + Moon') }}</small>
+            </button>
+          </div>
+        </div>
       </figcaption>
     </figure>
   </div>
@@ -308,8 +369,8 @@ canvas {
   font-size: 13px;
   line-height: 1.7;
 }
-.copy .hint {
-  margin-top: 22px;
+.selection .hint {
+  margin-top: 12px;
 }
 button {
   display: inline-flex;
@@ -332,7 +393,7 @@ button[aria-pressed='true'] {
   display: flex;
   flex-wrap: wrap;
   gap: 0 18px;
-  margin: 6px 0 23px;
+  margin: 4px 0 0;
 }
 .order button {
   border-bottom: 1px solid transparent;
@@ -426,7 +487,7 @@ input[type='range'] {
 }
 .comparison .screen {
   aspect-ratio: auto;
-  height: clamp(410px, min(51vw, 63svh), 620px);
+  height: clamp(406px, min(49vw, 55svh), 570px);
 }
 .reading {
   font-size: 15px;
@@ -451,6 +512,49 @@ input[type='range'] {
   align-items: center;
   cursor: pointer;
   min-height: 40px;
+}
+.mars-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--rule);
+  border-bottom: none;
+  background: #101c2b;
+}
+.mars-columns.solo { grid-template-columns: 1fr; }
+.mars-columns button {
+  flex-direction: column;
+  align-self: stretch;
+  padding: 12px 6px;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.5;
+  gap: 4px;
+}
+.mars-columns:not(.solo) button + button { border-left: 1px solid var(--rule); }
+.mars-columns button:hover { background: #ebc4890d; }
+.mars-columns strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--brass);
+  font-size: 19px;
+  font-weight: 600;
+}
+.mars-columns small { font-size: 13px; font-weight: 400; }
+.mars-columns svg { opacity: .8; }
+.guide {
+  font-size: 14px;
+  color: #c0d3e5;
+  text-align: center;
+  line-height: 1.6;
+  margin: 0 0 12px;
+}
+.pursuit {
+  margin-top: 10px;
+  min-height: 1.6em;
+  color: var(--brass);
+  line-height: 1.6;
+  text-align: center;
 }
 .stops {
   display: grid;
@@ -479,8 +583,8 @@ input[type='range'] {
   .world .copy {
     display: contents;
   }
-  .world .selection {
-    order: 1;
+  .world figure {
+    grid-row: 2;
   }
   .selection .hint {
     margin-top: 0;
@@ -542,9 +646,12 @@ input[type='range'] {
     flex-wrap: wrap;
     font-size: 14px;
   }
-  .reading span {
-    width: 100%;
-  }
+  .reading span { display: none; }
+  .pursuit { min-height: 3.2em; font-size: 14px; }
+  .mars-columns button { font-size: 12px; padding: 9px 4px; justify-content: flex-start; }
+  .mars-columns strong { font-size: 16px; gap: 5px; }
+  .comparison .screen.split { height: clamp(325px, 96vw, 420px); }
+  .guide { font-size: 13px; margin: 8px 0; }
   .stops button {
     font-size: 12px;
   }

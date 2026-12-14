@@ -230,7 +230,7 @@ phyite-web/
   python scripts/subset-fonts.py
   ```
 - 宇宙专题的两句中文引用使用独立的思源宋体 WOFF2 子集，字体仅包含引用中的字符，按需加载。更新引用文案或重新生成中文字体后，再运行 `python scripts/subset-cosmos-quotes.py`，并提交生成的字体文件。字体许可沿用 `client/public/fonts/noto-serif-sc-OFL.txt`。
-- 首页中文正文使用独立的思源宋体子集。更新首页文案、学科说明、精选条目简介或重新生成中文字体后，运行 `python scripts/subset-home-serif.py` 并提交生成的字体文件。
+- 首页、标题、课程简介和长文按字形拆分，浏览器按需加载。更新文案并重新生成中文字体后，运行 `python scripts/subset-home-serif.py`，提交生成的 WOFF2 文件和 `client/src/styles/serif-ranges.css`。
 - 行星运动专题与模型二级页共用 `orbit-serif.woff2`。修改标题或《天问》后运行 `python scripts/subset-orbit-serif.py`，也可以用 `--source 文件路径` 指定本地原版可变字体 Noto Serif SC。页面的普通中文正文仍跟随系统字体。
 
 ## 部署

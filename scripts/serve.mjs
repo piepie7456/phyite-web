@@ -44,6 +44,7 @@ const MIME = {
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
+  '.glb': 'model/gltf-binary',
   '.avif': 'image/avif',
   '.gif': 'image/gif',
 };
@@ -82,7 +83,7 @@ function isSpaRoute(pathname) {
   if (clean === '/') return true;
   if (clean === '/explore') return true;
   if (/^\/discover\/(?:space|geology|ocean|ecology)$/.test(clean)) return true;
-  if (/^\/discover\/space\/(?:gallery|navigation|apollo-11|achievements)$/.test(clean)) return true;
+  if (/^\/discover\/space\/(?:gallery|navigation|aviation|spaceflight|apollo-11|achievements)$/.test(clean)) return true;
   if (/^\/discover\/space\/solar-system(?:\/(?:viewer|planets|how-it-works(?:\/models)?))?$/.test(clean)) return true;
   const collection = clean.match(/^\/explore\/([^/]+)\/([^/]+)$/);
   if (collection) return SUBJECTS.has(collection[1]) && STAGES.has(collection[2]);
@@ -111,14 +112,15 @@ const fail = (req, res, status, message) =>
   });
 
 // 异步压缩：不阻塞事件循环；结果按 文件+mtime+编码 缓存，只压一次。
-async function compress(body, encoding, key) {
+async function compress(file, encoding, key) {
   const cached = compressed.get(key);
   if (cached) return cached;
+  const body = await readFile(file);
   const output =
     encoding === 'br'
       ? await brotliAsync(body, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } })
       : await gzipAsync(body);
-  if (output.length >= body.length) return null;
+  if (output.length >= body.length) return body;
   if (compressed.size >= 256) compressed.clear();
   compressed.set(key, output);
   return output;
@@ -141,7 +143,7 @@ function quality(header, coding) {
 }
 
 function preferredEncoding(header, ext, size) {
-  if (!/\.(?:html|js|mjs|css|svg|json|xml|txt)$/.test(ext) || size <= 1024) return null;
+  if (!/\.(?:html|js|mjs|css|svg|json|xml|txt|glb)$/.test(ext) || size <= 1024) return null;
   const br = quality(header, 'br');
   const gzip = quality(header, 'gzip');
   if (br > 0 && br >= gzip) return 'br';
@@ -171,7 +173,7 @@ async function handle(req, res) {
   }
 
   // 带扩展名或位于静态资源目录时按文件处理；其余无扩展名路径交给 SPA 路由。
-  const isAsset = /^(assets|fonts|logo|icons|images|animations|simulations)(?:\/|$)/.test(rel);
+  const isAsset = /^(assets|fonts|logo|icons|images|models|animations|simulations)(?:\/|$)/.test(rel);
   const isNamed = /\.[a-z0-9]+$/i.test(rel);
 
   let file = INDEX;
@@ -205,7 +207,7 @@ async function handle(req, res) {
     cacheControl = 'public, max-age=86400';
   } else if (pathname.startsWith('/assets/') || pathname.endsWith('.woff2')) {
     cacheControl = 'public, max-age=31536000, immutable';
-  } else if (/^\/(images|icons|logo)\//.test(pathname)) {
+  } else if (/^\/(images|icons|logo|models)\//.test(pathname)) {
     cacheControl = 'public, max-age=86400';
   }
 
@@ -228,11 +230,11 @@ async function handle(req, res) {
     }
   }
 
-  let body = await readFile(file);
+  const body = encoding
+    ? await compress(file, encoding, `${file}|${info.mtimeMs}|${encoding}`)
+    : await readFile(file);
   if (encoding) {
-    const output = await compress(body, encoding, `${file}|${info.mtimeMs}|${encoding}`);
-    if (output) {
-      body = output;
+    if (body.length < info.size) {
       headers['Content-Encoding'] = encoding;
     } else if (status === 200) {
       headers.ETag = tag(null);

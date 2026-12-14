@@ -69,7 +69,7 @@ const vReveal = {
               {{ i18n.t('cosmos.observe') }}
               <span aria-hidden="true">↓</span>
             </a>
-            <a class="hero-credit" :href="earthsetSource" target="_blank" rel="noopener noreferrer" :title="i18n.t('cosmos.earthsetCredit')">
+            <a class="hero-credit space-image-credit" :href="earthsetSource" target="_blank" rel="noopener noreferrer" :title="i18n.t('cosmos.earthsetCredit')">
               {{ i18n.t('cosmos.earthset') }} <span aria-hidden="true">↗</span>
             </a>
           </div>
@@ -132,6 +132,39 @@ const vReveal = {
       </div>
     </section>
 
+    <section id="space-aviation" class="aviation" aria-labelledby="space-aviation-title" tabindex="-1">
+      <div class="container aviation-layout">
+        <div v-reveal class="aviation-copy">
+          <h2 id="space-aviation-title">{{ i18n.t('cosmos.aviationTitle') }}</h2>
+          <figure class="cosmos-quote aviation-quote">
+            <blockquote>
+              <p class="quote-text" lang="zh-CN">大鹏一日同风起，扶摇直上九万里。</p>
+              <p class="quote-translation" lang="en">The mighty Roc shall rise upon the wind, and soar ninety thousand miles into the heavens.</p>
+            </blockquote>
+            <figcaption class="quote-attribution" lang="zh-CN">—— 李白《上李邕》</figcaption>
+          </figure>
+          <p>{{ i18n.t('cosmos.aviationIntro') }}</p>
+          <RouterLink class="space-button" :to="{ name: 'space-aviation' }">
+            {{ i18n.t('cosmos.aviationLink') }} <span aria-hidden="true">→</span>
+          </RouterLink>
+        </div>
+      </div>
+      <div class="aviation-photo">
+        <ResponsiveImage
+          src="/images/cosmos/j20-960.webp"
+          srcset="/images/cosmos/j20-480.webp 480w, /images/cosmos/j20-960.webp 960w, /images/cosmos/j20-1586.webp 1586w"
+          sizes="(max-width: 720px) 100vw, (orientation: portrait) 100vw, 66vw"
+          width="1586" height="992" loading="lazy" decoding="async"
+          :alt="i18n.isEn ? 'J-20' : '歼-20'"
+        />
+      </div>
+      <div class="container mission-caption">
+        <a class="space-image-credit" href="https://ecywang.com/image3512352809350952.html" target="_blank" rel="noopener noreferrer">
+          {{ i18n.isEn ? 'J-20 · Image source' : '歼-20 · 图源' }} <span aria-hidden="true">↗</span>
+        </a>
+      </div>
+    </section>
+
     <section id="space-spaceflight" class="mission" aria-labelledby="space-spaceflight-title" tabindex="-1">
       <div class="container mission-layout">
         <div v-reveal class="mission-copy">
@@ -146,8 +179,8 @@ const vReveal = {
                 {{ i18n.t('cosmos.mission.quoteCredit') }}
             </figcaption>
           </figure>
-          <RouterLink class="space-button mission-link" :to="{ name: 'space-apollo-11' }">
-            {{ i18n.t('cosmos.mission.link') }} <span aria-hidden="true">→</span>
+          <RouterLink class="space-button mission-link" :to="{ name: 'space-spaceflight' }">
+            {{ i18n.t('cosmos.flightLink') }} <span aria-hidden="true">→</span>
           </RouterLink>
         </div>
       </div>
@@ -244,11 +277,14 @@ const vReveal = {
 .chapter-heading h2::before {
   content: '— 02';
 }
-.mission-copy h2::before {
+.aviation-copy h2::before {
   content: '— 03';
 }
-.achievements-heading h2::before {
+.mission-copy h2::before {
   content: '— 04';
+}
+.achievements-heading h2::before {
+  content: '— 05';
 }
 /* 滚动渐显 */
 .rv {
@@ -336,6 +372,7 @@ const vReveal = {
   width: min(640px, 59%);
 }
 .hero-copy,
+.aviation-copy,
 .mission-copy {
   container-type: inline-size;
 }
@@ -396,9 +433,10 @@ h3 {
   letter-spacing: .01em;
 }
 .quote-attribution {
+  font-family: SimSun, '宋体', 'Songti SC', 'Noto Serif CJK SC', serif;
   margin-block-start: 16px;
   color: var(--space-dim);
-  font-size: 15px;
+  font-size: clamp(17px, 1.35vw, 20px);
   letter-spacing: .08em;
 }
 .hero-actions {
@@ -406,8 +444,6 @@ h3 {
 }
 .observe-link {
   --space-arrow-shift: translateY(3px);
-  background-color: var(--button-fill, #f4f6f8);
-  color: #070b11;
   min-width: 170px;
 }
 .hero-credit {
@@ -415,11 +451,16 @@ h3 {
   right: var(--gutter);
   bottom: 24px;
   justify-self: start;
-  padding-inline-end: 12px;
-  border-inline-end: 3px solid var(--nasa-red);
-  color: var(--space-text);
-  font-size: 12px;
-  text-align: end;
+}
+@media (min-width: 721px) {
+  .hero-credit {
+    padding: 0 12px 0 0;
+    background: transparent;
+    border-inline-start: 0;
+    border-inline-end: 3px solid var(--nasa-red);
+    color: var(--space-text);
+    text-align: end;
+  }
 }
 .hero-credit:hover,
 .source-link:hover {
@@ -609,6 +650,65 @@ h3 {
   font-weight: 800;
   letter-spacing: .04em;
 }
+.aviation-photo {
+  grid-area: 1 / 1 / 3 / 2;
+  position: relative;
+  justify-self: end;
+  width: min(66%, 1440px);
+  aspect-ratio: 1586 / 992;
+  align-self: center;
+  z-index: -1;
+  mask-image:
+    linear-gradient(90deg, transparent 6%, black 28%),
+    linear-gradient(transparent, black 12% 63%,
+      rgb(0 0 0 / 97%) 68%, rgb(0 0 0 / 81%) 73%, rgb(0 0 0 / 52%) 78%,
+      rgb(0 0 0 / 25%) 83%, rgb(0 0 0 / 9%) 88%, rgb(0 0 0 / 2%) 94%, transparent 99%);
+  mask-composite: intersect;
+}
+.aviation-photo :deep(img) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.aviation-copy { width: min(490px, 41%); }
+.aviation-copy h2 {
+  position: relative;
+  bottom: clamp(4px, .5vw, 8px);
+  font-size: clamp(34px, 4.6vw, 66px);
+  line-height: 1.15;
+}
+/* 由单行中文确定引文宽度，英文只在该宽度内折行。 */
+.aviation-quote blockquote { width: max-content; }
+.aviation-quote .quote-text {
+  font-family: 'Songti SC', SimSun, 'Noto Serif CJK SC', serif;
+  margin-block-start: clamp(18px, 5cqi, 26px);
+  font-size: min(32px, 5.6cqi);
+  letter-spacing: .015em;
+  white-space: nowrap;
+}
+@media (min-width: 1100px) and (orientation: landscape) {
+  .aviation-quote .quote-text {
+    font-size: min(32px, 6.7cqi);
+    line-height: 1.3;
+  }
+}
+.aviation-quote .quote-translation {
+  margin-block-start: 8px;
+  contain: inline-size;
+  font-size: clamp(17px, 5.3cqi, 25px);
+  text-wrap: balance;
+}
+.aviation-quote .quote-attribution { margin-block-start: 10px; }
+.aviation-copy > p {
+  max-width: 28em;
+  margin-block: 20px 28px;
+  color: var(--space-muted);
+  font-size: clamp(16px, 1.35vw, 20px);
+  line-height: 1.85;
+}
+.aviation,
 .mission {
   position: relative;
   isolation: isolate;
@@ -616,9 +716,9 @@ h3 {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 1fr auto;
   min-height: clamp(440px, 45vw, 820px);
-  border-block-start: 1px solid var(--space-line);
   background: var(--space-bg);
 }
+.aviation { border-block-start: 1px solid var(--space-line); }
 .mission-photo {
   position: relative;
   z-index: -1;
@@ -641,6 +741,7 @@ h3 {
   content: '';
   pointer-events: none;
 }
+.aviation-layout,
 .mission-layout {
   display: grid;
   grid-area: 1 / 1;
@@ -771,14 +872,6 @@ h3 {
   }
   .hero-credit {
     position: static;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    min-height: 44px;
-    padding-inline: 12px 0;
-    border-inline-end: 0;
-    border-inline-start: 3px solid var(--nasa-red);
-    text-align: start;
   }
   .solar-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -830,5 +923,21 @@ h3 {
   .sky-card { display: flex; }
   .sky-media :deep(img) { height: auto; aspect-ratio: 16 / 10; }
   .sky-grid { gap: 24px; }
+}
+@media (max-width: 720px), (orientation: portrait) {
+  .aviation-layout { padding-block: 48px 20px; }
+  .aviation .mission-caption { align-self: end; padding-bottom: 12px; }
+  .aviation-copy { width: 100%; }
+  .aviation-photo {
+    grid-area: 2 / 1;
+    width: 100%;
+    aspect-ratio: 1586 / 992;
+    align-self: end;
+    mask-image: linear-gradient(transparent, black 18% 68%, rgba(0, 0, 0, .4) 91%, transparent);
+  }
+  .aviation {
+    grid-template-rows: auto auto;
+    min-height: 0;
+  }
 }
 </style>

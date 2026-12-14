@@ -1,6 +1,6 @@
 /**
  * 路由表。
- * - 首页同步导入（首屏），其余视图按路由代码分割、按需加载；
+ * - 所有视图按路由代码分割、按需加载；
  * - collection / player 进入前校验参数，非法 subject/stage/id 重定向到 404；
  * - 筛选状态保存在 query 中（如 /explore?subject=physics），便于分享与返回；
  * - 标题/描述/canonical 由 utils/seo.js 统一写回 <head>。
@@ -12,7 +12,6 @@ import { earthset } from '@/data/cosmos-hero';
 import { discoveryTopics } from '@/data/discovery';
 import { useI18n } from '@/stores/i18n';
 import { applyRouteMeta } from '@/utils/seo';
-import HomeView from '@/views/HomeView.vue';
 
 let earthsetPreload;
 
@@ -39,7 +38,7 @@ const router = createRouter({
     {
       path: '/',
       name: 'home',
-      component: HomeView,
+      component: () => import('@/views/HomeView.vue'),
       meta: {
         title: '',
         titleEn: '',
@@ -129,6 +128,30 @@ const router = createRouter({
         titleEn: 'Eight Visions of the Cosmos',
         description: '比较中心火、同心天球、地球自转、卡佩拉体系、无限宇宙与中国古代的盖天、浑天、宣夜三说。',
         descriptionEn: 'Compare eight historical pictures of the universe, from the central fire to three early Chinese cosmologies.',
+      },
+    },
+    {
+      path: '/discover/space/aviation',
+      name: 'space-aviation',
+      component: () => import('@/views/AviationView.vue'),
+      meta: {
+        discovery: true,
+        title: '航空技术进步',
+        titleEn: 'Advances in Aviation',
+        description: '从热气球、飞艇、螺旋桨飞机到喷气客机，通过风洞实验和中国商飞 C919 三维模型探索航空技术进步。',
+        descriptionEn: 'From balloons and airships to propeller planes and jets, explore flight with a wind tunnel and a 3D COMAC C919.',
+      },
+    },
+    {
+      path: '/discover/space/spaceflight',
+      name: 'space-spaceflight',
+      component: () => import('@/views/SpaceflightView.vue'),
+      meta: {
+        discovery: true,
+        title: '人类太空探索',
+        titleEn: 'Human Space Exploration',
+        description: '从 V-2 火箭与火箭方程出发，了解人造卫星、载人航天、登月、旅行者计划、国际空间站和星舰。',
+        descriptionEn: 'Explore rocket physics, Sputnik, Gagarin, Apollo 11, Voyager, the International Space Station and Starship.',
       },
     },
     {

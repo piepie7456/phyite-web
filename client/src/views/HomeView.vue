@@ -211,26 +211,16 @@ onBeforeUnmount(() => observer?.disconnect());
 </template>
 
 <style scoped>
-@font-face {
-  font-family: 'Home Serif';
-  src: url('../assets/fonts/home-serif.woff2') format('woff2');
-  font-style: normal;
-  font-weight: 200 900;
-  font-display: swap;
-  unicode-range: U+2E80-2FFF, U+3000-31FF, U+3400-9FFF, U+F900-FAFF, U+FE10-FE1F, U+FE30-FE4F, U+FF00-FFEF;
-}
 .motto,
 .about-sub,
-:deep(.anim-card.framed .body > p) {
-  font-family: 'Home Serif', var(--font-sans);
-}
+:deep(.anim-card.framed .body > p),
 .lede,
 .about-lead,
 .quote-cn {
-  font-family: 'Home Serif', var(--font-serif-cn);
+  font-family: var(--font-serif-cn);
 }
 .quote-en {
-  font-family: 'Home Serif', var(--font-display);
+  font-family: var(--font-display);
 }
 .hero {
   position: relative;

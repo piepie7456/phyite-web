@@ -53,6 +53,9 @@ export const messages = {
         viewerTitle: '三维太阳系',
       },
       skyTitle: '天文观测',
+      aviationTitle: '航空技术进步',
+      aviationIntro: '从随风飘行的热气球，到能横跨大陆的喷气客机，看看人类怎样学会升空、转向和加速，再转动三维模型，近看中国商飞 C919。',
+      aviationLink: '探索飞行原理',
       sky: {
         solarSystem: {
           title: '太阳系如何运作',
@@ -185,6 +188,7 @@ export const messages = {
         categoryChina: '中国',
       },
       flightTitle: '人类太空探索',
+      flightLink: '探索人类航天历程',
       mission: {
         quote: '我的一小步，人类一大步',
         quoteOriginal: 'That’s one small step for a\u00a0man, one giant leap for mankind.',
@@ -332,6 +336,9 @@ export const messages = {
         viewerTitle: '3D Solar System',
       },
       skyTitle: 'Observing the Sky',
+      aviationTitle: 'Advances in Aviation',
+      aviationIntro: 'From drifting balloons to jet airliners, follow the story of lift, steering and propulsion, then explore the COMAC C919 in 3D.',
+      aviationLink: 'Explore the science of flight',
       sky: {
         solarSystem: {
           title: 'How the Solar System Works',
@@ -464,6 +471,7 @@ export const messages = {
         categoryChina: 'China',
       },
       flightTitle: 'Human Space Exploration',
+      flightLink: 'Explore human spaceflight',
       mission: {
         quoteCredit: '— Neil Armstrong',
         link: 'Explore the Apollo 11 mission',

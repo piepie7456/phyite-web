@@ -343,67 +343,175 @@ export function drawMechanism(g, size, scene, phase, value, en) {
 
 const samples = Array.from({ length: 2 * span + 1 }, (_, i) => positions(i - span));
 
-export function drawComparison(g, size, day, en, trace) {
+function arrowHead(g, tip, direction, color, length = 8) {
+  for (const side of [-1, 1]) {
+    line(g, tip, point(tip, length, direction + Math.PI + side * .54), color, 2);
+  }
+}
+
+// 两栏的箭头跨越相同的 26 天，白线使用同一时刻的地火相对位置。
+function motionArc(g, start, future, project, color, small) {
+  g.beginPath();
+  g.moveTo(start.x, start.y);
+  let prev = start, tip = start;
+  for (const sample of future) {
+    prev = tip;
+    tip = project(sample);
+    g.lineTo(tip.x, tip.y);
+  }
+  g.lineWidth = small ? 1.8 : 2.6;
+  g.strokeStyle = color;
+  g.stroke();
+  arrowHead(g, tip, Math.atan2(prev.y - tip.y, tip.x - prev.x), color, small ? 5 : 8);
+}
+
+function sightline(g, earth, mars, length, small) {
+  const sight = Math.atan2(earth.y - mars.y, mars.x - earth.x);
+  const tip = point(mars, length, sight);
+  line(g, earth, mars, ice, small ? 1.5 : 2);
+  line(g, mars, tip, ice, 1.5, true);
+  arrowHead(g, tip, sight, ice, small ? 5 : 7);
+}
+
+function drawPass(g, w, h, day, current, future, trace, en) {
+  const small = w < 275;
+  const scale = Math.min((h - 55) / (marsRadius + .72), (w - 24) / (2 * marsRadius));
+  const sun = xy(w / 2, (h + 20 + (marsRadius - .72) * scale) / 2);
+  const project = p => xy(sun.x - scale * p.y, sun.y - scale * p.x);
+  const earth = project(current.earth);
+  const mars = project(current.mars);
+  const r = Math.min(13, Math.max(5, scale * .105));
+  ring(g, sun, scale, blue + '88', null, 1.3);
+  ring(g, sun, scale * marsRadius, coral + '88', null, 1.3);
+  sightline(g, earth, mars, Math.min(40, mars.y - 7), small);
+  for (const [name, color, center] of [['earth', blue, earth], ['mars', coral, mars]]) {
+    if (trace) {
+      for (let n = 0; n < day + span; n += 5) {
+        ring(g, project(samples[n][name]), small ? 1 : 1.65, null, color);
+      }
+    }
+    motionArc(g, center, future, sample => project(sample[name]), color, small);
+  }
+  globe(g, sun, r * 1.45, 'sun');
+  globe(g, earth, r, 'earth');
+  globe(g, mars, r * .88, 'mars');
+  for (const [body, p, color] of [['earth', earth, blue], ['mars', mars, coral]]) {
+    const font = small ? 10 : 14;
+    const gap = r + (small ? 4 : 8);
+    const name = bodies[body][+en];
+    const textWidth = font * (en ? 2.8 : 2);
+    if (p.x + gap + textWidth < w - 2) {
+      label(g, name, xy(p.x + gap, p.y), color, font, 'left');
+    } else {
+      // 在画布右侧将文字置于轨道外，避免遮住向左上方的箭头。
+      label(g, name, xy(Math.min(w - textWidth / 2 - 2, p.x), p.y + r + 9), color, font);
+    }
+  }
+  const sunY = small && earth.y > sun.y - 8 ? sun.y - 18 : sun.y + r * 1.45 + 12;
+  label(g, bodies.sun[+en], xy(sun.x, sunY), gold, small ? 10 : 13);
+}
+
+// 将原点移到地球。均轮半径向量是太阳到火星，本轮半径向量是地球到太阳。
+// 画本轮上的分运动时暂时固定 P，实际位置和橙色点迹始终来自两个向量的和。
+function drawEpicycle(g, w, h, day, current, future, trace, en) {
+  const small = w < 275;
+  const scale = Math.min((w - 16) / (2 * (marsRadius + 1)), (h - 52) / (marsRadius + 1));
+  const earth = xy(w / 2, (h + scale * (marsRadius + 1) - 16) / 2);
+  const project = p => xy(earth.x - p.y * scale, earth.y - p.x * scale);
+  const center = project(current.mars);
+  const mars = project(current.relative);
+  const r = Math.min(12, Math.max(4.5, scale * .13));
+  ring(g, earth, scale * marsRadius, gold + 'ae', null, 1.4);
+  ring(g, center, scale, mint + 'b0', null, 1.4);
+  line(g, earth, center, gold + '99', 1.2, true);
+  line(g, center, mars, mint, 1.3);
+  if (trace) {
+    for (let n = 0; n < day + span; n += 5) {
+      ring(g, project(samples[n].relative), small ? 1 : 1.65, null, coral);
+    }
+  }
+  motionArc(g, center, future, sample => project(sample.mars), gold, small);
+  motionArc(g, mars, future, sample =>
+    xy(center.x + sample.earth.y * scale, center.y + sample.earth.x * scale), mint, small);
+  sightline(g, earth, mars, scale * .63, small);
+  ring(g, center, small ? 3 : 4, mint, '#113b3d', 1.5);
+  globe(g, earth, r, 'earth');
+  globe(g, mars, r * .88, 'mars');
+  label(g, 'P', xy(center.x + 10, center.y - 10), mint, small ? 11 : 14);
+  label(g, bodies.earth[+en], xy(earth.x, earth.y + r + 11), blue, small ? 10 : 14);
+  // 本轮圆心移到火星左侧之后，把标注移开，保留 P 与本轮半径。
+  const right = center.x < mars.x - scale * .74;
+  label(g, bodies.mars[+en], xy(mars.x + (right ? 1 : -1) * (r + 5), mars.y),
+    coral, small ? 10 : 14, right ? 'left' : 'right');
+  if (!small) {
+    const padding = en ? 34 : 18;
+    const labelX = Math.max(padding, Math.min(w - padding, center.x));
+    label(g, en ? 'Epicycle' : '本轮', xy(labelX, center.y - scale - 10), mint, 13);
+    label(g, en ? 'Deferent' : '均轮', xy(earth.x + scale * marsRadius, earth.y + 15), gold, 13);
+  }
+}
+
+// 将视线平移到固定的观测点，并把方向变化放大三倍，便于看清视线的转向。
+function drawBearing(g, x, w, h, current, en) {
+  const observer = xy(x + w / 2, h - 46);
+  const radius = Math.min(w * .48, h - 112);
+  const angle = lon => Math.PI / 2 + lon * Math.PI / 60;
+  const at = (lon, r = radius) => point(observer, r, angle(lon));
+  const small = w < 390;
+  label(g, en ? 'Sightline from Earth · 3× angle' : '地球上的视线 · 角度放大 3 倍', xy(observer.x, 20), gold, small ? 13 : 15);
+  g.beginPath();
+  g.arc(observer.x, observer.y, radius, -angle(20), -angle(-20));
+  g.strokeStyle = '#8daac488';
+  g.lineWidth = 1.2;
+  g.stroke();
+  for (let lon = -20; lon <= 20; lon += 2) {
+    line(g, at(lon), at(lon, radius - (lon % 10 ? 5 : 10)), '#b7d9ff99');
+    if (lon % 10 === 0) {
+      line(g, observer, at(lon), faint, 1, true);
+      star(g, at(lon), 4, ice);
+    }
+  }
+  label(g, en ? '← East' : '← 东', xy(x + 18, h - 27), blue, 13, 'left');
+  label(g, en ? 'West →' : '西 →', xy(x + w - 18, h - 27), blue, 13, 'right');
+  const tip = at(current.lon);
+  line(g, observer, tip, ice, 2);
+  globe(g, observer, 12, 'earth');
+  label(g, bodies.earth[+en], xy(observer.x, observer.y + 26), blue, 13);
+  globe(g, tip, 9, 'mars');
+  label(g, bodies.mars[+en], xy(tip.x, tip.y - 24), coral, 13);
+  if (Math.abs(current.speed) > .005) {
+    const direction = angle(current.lon) + Math.sign(current.speed) * Math.PI / 2;
+    const head = point(tip, 38, direction);
+    line(g, point(tip, 14, direction), head, gold, 2);
+    arrowHead(g, head, direction, gold);
+  }
+}
+
+export function drawComparison(g, size, day, en, trace, view = 'both') {
   backdrop(g, size);
   const { w, h } = size;
   const half = w / 2;
   const compact = w < 620;
-  const divider = h * (compact ? 0.54 : 0.61);
-  const unit = Math.min(half, divider - 42);
+  const split = view === 'both';
+  const divider = h * (compact && split ? .54 : .61);
   const font = compact ? 12 : 15;
   const current = positions(day);
-  line(g, xy(half, 0), xy(half, divider), faint);
+  const future = Array.from({ length: 13 }, (_, i) => positions(day + 2 * (i + 1)));
+  const width = split || !compact ? half : w;
+  const drawPanel = (draw, left) => {
+    g.save();
+    g.translate(left, 0);
+    g.beginPath();
+    g.rect(0, 0, width, divider);
+    g.clip();
+    draw(g, width, divider, day, current, future, trace, en);
+    g.restore();
+  };
+  drawPanel(view === 'geo' ? drawEpicycle : drawPass, 0);
+  if (split) drawPanel(drawEpicycle, half);
+  else if (!compact) drawBearing(g, half, half, divider, current, en);
+  if (width === half) line(g, xy(half, 0), xy(half, divider), faint);
   line(g, xy(0, divider), xy(w, divider), faint);
-
-  // 两图都从黄道北面俯视，冲日的方向向上，东向左。均轮和火星轨道为同一圆的俯视投影。
-  for (const geo of [true, false]) {
-    const x = half * (geo ? 0.5 : 1.5);
-    const o = xy(x, (divider + 34) / 2 + (geo ? unit * 0.127 : 0.025 * unit));
-    const scale = unit * (geo ? 0.205 : 0.261);
-    const project = (v) => xy(o.x - scale * v.y, o.y - scale * v.x);
-    const earth = geo ? o : project(current.earth);
-    const mars = project(geo ? current.relative : current.mars);
-    const p = project(current.mars);
-    const r = Math.max(5, 0.033 * unit);
-    label(
-      g,
-      geo ? (en ? 'Geocentric' : '地心说 · 本轮') : en ? 'Heliocentric' : '日心说 · 超越',
-      xy(x, 19),
-      gold,
-      font,
-    );
-    ring(g, o, scale * marsRadius, gold + 'b0', null, 1.2);
-    ring(g, geo ? p : o, scale, geo ? mint : blue, null, 1.25);
-    if (geo) {
-      line(g, o, p, gold + '99');
-      line(g, p, mars, mint);
-      ring(g, p, 3, null, mint);
-      label(g, 'P', xy(p.x + (p.x > x ? -12 : 12), p.y - 6), mint, 11);
-    } else globe(g, o, r * 1.28, 'sun');
-    // 同一地火视线，延伸至恒星方向。
-    const a = Math.atan2(earth.y - mars.y, mars.x - earth.x);
-    line(g, earth, mars, ice, 1.8);
-    const tip = point(mars, unit * 0.087, a);
-    line(g, mars, tip, ice, 1.2, true);
-    for (const side of [-1, 1]) line(g, tip, point(tip, 6, a + Math.PI + side * 0.55), ice, 1.4);
-    if (trace) {
-      for (let n = 0; n < day + span; n += 5) {
-        const pos = samples[n];
-        ring(g, project(geo ? pos.relative : pos.mars), 1.35, null, coral);
-        if (!geo) ring(g, project(pos.earth), 1.2, null, blue);
-      }
-    }
-    globe(g, earth, r, 'earth');
-    globe(g, mars, r * 0.86, 'mars');
-    if (w >= 760) {
-      const labels = [
-        { p: earth, r, name: 'earth', color: blue },
-        { p: mars, r, name: 'mars', color: coral },
-      ];
-      if (!geo) labels.push({ p: o, r: r * 1.28, name: 'sun', color: gold });
-      captions(g, labels, w, divider, en);
-    }
-  }
 
   const top = divider + 38;
   const mid = (top + h - 22) / 2;
@@ -411,7 +519,12 @@ export function drawComparison(g, size, day, en, trace) {
   const dy = (h - 22 - top) / 5.3;
   const sky = (pos) => xy(half - pos.lon * dx, mid - pos.lat * dy);
   const live = sky(current);
-  label(g, en ? 'Sky from Earth' : '从地球看火星', xy(half, divider + 21), ice, font);
+  const stationNow = Math.abs(current.speed) < .005;
+  const backwards = current.speed < 0;
+  const motion = stationNow ? (en ? 'Station' : '留 · 即将转向')
+    : backwards ? (en ? 'Retrograde →' : '逆行 →') : (en ? '← Direct' : '← 顺行');
+  const motionColor = stationNow ? gold : backwards ? coral : blue;
+  label(g, (en ? 'Mars in the sky   ' : '星空中的火星　') + motion, xy(half, divider + 21), motionColor, font);
   label(g, en ? '← E' : '← 东', xy(14, divider + 21), blue, font, 'left');
   label(g, en ? 'W →' : '西 →', xy(w - 14, divider + 21), blue, font, 'right');
   for (let d = -15; d <= 15; d += 5) {
@@ -430,10 +543,17 @@ export function drawComparison(g, size, day, en, trace) {
     for (const d of [-station, station]) {
       const p = sky(positions(d));
       ring(g, p, 4, gold, '#162238', 1.5);
-      label(g, en ? 'Station' : '留', xy(p.x + (d < 0 ? -1 : 1) * (en ? 31 : 15), p.y), gold, 12);
+      label(g, en ? 'Station' : '留', xy(p.x + (d < 0 ? -1 : 1) * (en ? 38 : 21), p.y), gold, 12);
     }
   }
   rad(g, live, 25, coral, 'b0');
   ring(g, live, 9, coral);
   ring(g, live, 4, null, '#ffd0aa');
+  if (!stationNow) {
+    const direction = backwards ? 0 : Math.PI;
+    const length = Math.min(compact ? 27 : 44, (backwards ? w - live.x : live.x) - 5);
+    const head = point(live, length, direction);
+    line(g, point(live, 12, direction), head, motionColor, 2.5);
+    arrowHead(g, head, direction, motionColor, 7);
+  }
 }

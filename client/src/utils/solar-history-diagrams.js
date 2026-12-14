@@ -797,7 +797,7 @@ function ellipsePoint(o, meanAnomaly) {
 
 function ellipses(v, time, e) {
   const g = v.g;
-  const a = Math.min(v.w * .4, v.h * .42);
+  const a = Math.max(1, Math.min(v.w * .4, v.h * .42, v.h / 2 - v.font * 2.9));
   const o = ellipseOrbit(v, e, a);
   dashedRing(v, o.c.x, o.c.y, a, C.reference, .7);
   orbitRing(v, o.c.x, o.c.y, o.a, o.b, C.orbit, .9);
@@ -867,7 +867,7 @@ function wedge(v, o, from, to, color, alpha) {
 
 function areas(v, time) {
   const e = .5;
-  const a = Math.min(v.w * .4, v.h * .42);
+  const a = Math.max(1, Math.min(v.w * .4, v.h * .42, v.h / 2 - v.font * 2.9));
   const o = ellipseOrbit(v, e, a);
   const delta = .84;
   const mean = time * .73 + .45;
@@ -888,9 +888,9 @@ function areas(v, time) {
   arrow(v, p.x, p.y, dir.x, dir.y, 16 + 26 * speed, C.amber, 2.2);
   const peri = ellipsePoint(o, 0);
   const aph = ellipsePoint(o, Math.PI);
-  text(v, word(v, 'perihelion'), peri.x - v.font * .4, peri.y - v.font * 2.2, { align: 'left', size: v.font * .85, color: C.amber });
-  text(v, word(v, 'aphelion'), aph.x + v.font * .4, aph.y - v.font * 2.2, { align: 'right', size: v.font * .85, color: C.earth });
-  text(v, word(v, 'equal'), o.c.x, o.c.y + o.b + v.font * 2.7, { align: 'center', size: v.font * .95, color: C.sight });
+  text(v, v.narrow && v.en ? 'Perihelion' : word(v, 'perihelion'), peri.x - v.font * .4, peri.y - v.font * 2.2, { align: 'left', size: v.font * .85, color: C.amber });
+  text(v, v.narrow && v.en ? 'Aphelion' : word(v, 'aphelion'), aph.x + v.font * .4, aph.y - v.font * 2.2, { align: 'right', size: v.font * .85, color: C.earth });
+  text(v, word(v, 'equal'), o.c.x, Math.min(v.h - v.font * 1.2, o.c.y + o.b + v.font * 2.7), { align: 'center', size: v.font * .95, color: C.sight });
   text(v, `${word(v, 'speedRatio')}  ${speed.toFixed(2)}`, 12, 16, { size: v.font * .95, color: C.sight });
 }
 

@@ -19,6 +19,7 @@ public sealed class PhyiteLocalServer : IDisposable
         { ".woff2", "font/woff2" }, { ".woff", "font/woff" }, { ".ttf", "font/ttf" },
         { ".ico", "image/x-icon" }, { ".png", "image/png" }, { ".jpg", "image/jpeg" },
         { ".jpeg", "image/jpeg" }, { ".gif", "image/gif" }, { ".webp", "image/webp" },
+        { ".glb", "model/gltf-binary" },
         { ".avif", "image/avif" }
     };
 
@@ -29,6 +30,8 @@ public sealed class PhyiteLocalServer : IDisposable
     };
     private TcpListener listener;
     private string host;
+    private volatile bool homeServed;
+    public bool HomeServed { get { return homeServed; } }
 
     public PhyiteLocalServer(string dist, string[] sitemapRoutes)
     {
@@ -132,6 +135,7 @@ public sealed class PhyiteLocalServer : IDisposable
             bool immutable = status == "200 OK" && (path.StartsWith("/assets/", StringComparison.OrdinalIgnoreCase) ||
                 (path.StartsWith("/fonts/", StringComparison.OrdinalIgnoreCase) && path.EndsWith(".woff2", StringComparison.OrdinalIgnoreCase)));
             WriteResponse(stream, status, file, head, SecurityPolicy(path), immutable);
+            if (!head && path == "/") homeServed = true;
         }
     }
 

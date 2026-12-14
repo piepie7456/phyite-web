@@ -12,9 +12,9 @@ parser = ArgumentParser(description=__doc__)
 parser.add_argument("--source", type=Path, help="Original NotoSerifSC variable TTF")
 args = parser.parse_args()
 root = fonts.ROOT / 'src'
-parts = ['太阳系如何运作《宇宙和谐》']
+parts = ['　太阳系如何运作《宇宙和谐》']
 for file in ['views/SolarHistoryView.vue', 'views/CosmicModelsView.vue',
-             'components/ObserverExperiments.vue', 'components/DebateTimeline.vue']:
+             'components/ObserverExperiments.vue', 'components/DebateTimeline.vue', 'components/OrbitLaws.vue']:
     text = (root / file).read_text(encoding='utf-8')
     parts.extend(re.findall(r'<(?:h[123]|blockquote|p class="opening")[^>]*>(.*?)</(?:h[123]|blockquote|p)>', text, re.S))
     # Also include short dynamic titles passed to the bilingual helper.

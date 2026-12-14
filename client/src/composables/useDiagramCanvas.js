@@ -17,7 +17,7 @@ export function useDiagramCanvas({ draw, advance, autoplay = () => true, maxPixe
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   function render() {
-    if (size) draw(context, elapsed, size);
+    if (visible && size) draw(context, elapsed, size);
   }
 
   function resize() {
@@ -28,7 +28,7 @@ export function useDiagramCanvas({ draw, advance, autoplay = () => true, maxPixe
     context ??= element.getContext('2d', { alpha: false });
     if (!context) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(maxPixels / (width * height)));
-    if (size?.w === width && size.h === height && size.dpr === dpr) return;
+    if (size?.w === width && size.h === height && size.dpr === dpr) return render();
     size = { w: width, h: height, dpr };
     element.width = Math.max(1, Math.round(width * dpr));
     element.height = Math.max(1, Math.round(height * dpr));
