@@ -8,7 +8,12 @@ import { useI18n } from '@/stores/i18n';
 
 const i18n = useI18n();
 const copy = computed(() => aviationCopy[i18n.locale]);
-const years = [1783, 1852, 1901, 1903, 1947, 1952, 2023];
+const years = ['leonardo', 1783, 1852, 'glider', 1901, 1903, 1939, 1947, 1952, 2023];
+function dateLabel(year) {
+  if (year === 'leonardo') return copy.value.early;
+  if (year === 'glider') return i18n.isEn ? '1890s' : '1890 年代';
+  return year === 1852 ? '1852 · 1900' : year;
+}
 const speed = ref(20);
 const lift = computed(() => (speed.value / 20) ** 2);
 </script>
@@ -20,6 +25,7 @@ const lift = computed(() => (speed.value / 20) ** 2);
         <RouterLink class="back" to="/discover/space#space-aviation">
           ← {{ i18n.t('cosmos.kicker') }}
         </RouterLink>
+        <RouterLink class="part" to="/discover/space#space-aviation">{{ i18n.isEn ? 'Part 2' : '第二篇' }} · {{ i18n.t('cosmos.courseAir') }}</RouterLink>
         <h1>{{ i18n.t('cosmos.aviationTitle') }}</h1>
         <p>{{ copy.intro }}</p>
       </div>
@@ -27,9 +33,22 @@ const lift = computed(() => (speed.value / 20) ** 2);
     </header>
     <nav class="container" :aria-label="i18n.t('cosmos.history.contents')">
       <a v-for="(year, i) in years" :key="year" :href="'#flight-' + year">
-        <time>{{ year }}</time> {{ copy.links[i] }}
+        <time>{{ dateLabel(year) }}</time> {{ copy.links[i] }}
       </a>
     </nav>
+
+    <section id="flight-leonardo" class="container layout">
+      <div>
+        <time>{{ copy.early }}</time>
+        <h2>{{ copy.leonardo }}</h2>
+        <p>{{ copy.sketches }}</p>
+        <p>{{ copy.insight }}</p>
+      </div>
+      <figure>
+        <img src="/images/cosmos/course/leonardo.webp" width="574" height="600" loading="lazy" :alt="i18n.isEn ? 'Leonardo’s flying machine' : '达·芬奇的飞行器设计手稿'">
+        <figcaption>{{ i18n.isEn ? 'Leonardo da Vinci · Flight study' : '达·芬奇的飞行器设计' }}</figcaption>
+      </figure>
+    </section>
 
     <section id="flight-1783" class="container layout">
       <div>
@@ -39,18 +58,50 @@ const lift = computed(() => (speed.value / 20) ** 2);
         <p>{{ copy.buoyancy }}</p>
         <a class="source" href="https://en.chateauversailles.fr/discover/history/great-characters/louis-xvi" target="_blank" rel="noopener noreferrer">Château de Versailles ↗</a>
       </div>
-      <AviationPlate type="balloon" />
+      <figure>
+        <img src="/images/cosmos/course/hot-air-balloon.webp" width="1200" height="800" loading="lazy" decoding="async"
+          :alt="i18n.isEn ? 'A colourful hot-air balloon with a basket suspended below it against a blue sky' : '蓝天下的彩色热气球，球囊下方悬挂着吊篮'">
+        <figcaption>
+          {{ i18n.isEn ? 'Hot-air balloon over Napa Valley, 2015' : '纳帕谷上空的热气球，2015 年' }} ·
+          <a href="https://commons.wikimedia.org/wiki/File:Hot_air_balloon_in_blue_sky_(Unsplash).jpg" target="_blank" rel="noopener noreferrer">Kupono Kuwamura · CC0 ↗</a>
+        </figcaption>
+        <details>
+          <summary>{{ i18n.isEn ? 'See how a hot-air balloon rises' : '查看热气球升空原理图' }}</summary>
+          <AviationPlate type="balloon" />
+        </details>
+      </figure>
     </section>
 
     <section id="flight-1852" class="container layout">
       <div>
-        <time>1852</time>
+        <time>{{ dateLabel(1852) }}</time>
         <h2>{{ copy.ship }}</h2>
         <p>{{ copy.shipText }}</p>
         <p>{{ copy.steer }}</p>
+        <p>{{ copy.zeppelin }}</p>
         <a class="source" href="https://www.nasa.gov/wp-content/uploads/2023/09/the-wind-and-beyond-tagged.pdf#page=34" target="_blank" rel="noopener noreferrer">NASA · The Wind and Beyond ↗</a>
       </div>
-      <AviationPlate type="airship" />
+      <figure>
+        <img src="/images/cosmos/course/zeppelin.webp" width="1060" height="780" loading="lazy" :alt="i18n.isEn ? 'Rigid airship above water' : '水面上方的刚性飞艇'">
+        <figcaption>{{ i18n.isEn ? 'Zeppelin airship' : '齐柏林飞艇' }}</figcaption>
+        <details>
+          <summary>{{ i18n.isEn ? 'See how an airship moves' : '查看飞艇推进示意图' }}</summary>
+          <AviationPlate type="airship" />
+        </details>
+      </figure>
+    </section>
+
+    <section id="flight-glider" class="container layout">
+      <div>
+        <time>{{ dateLabel('glider') }}</time>
+        <h2>{{ copy.glider }}</h2>
+        <p>{{ copy.lilienthal }}</p>
+        <p>{{ copy.glide }}</p>
+      </div>
+      <figure>
+        <img src="/images/cosmos/course/glider.webp" width="1060" height="751" loading="lazy" :alt="i18n.isEn ? 'A glider in flight above a hillside' : '滑翔机飞离山坡'">
+        <figcaption>{{ i18n.isEn ? 'Otto Lilienthal in flight' : '李林塔尔的滑翔试验' }}</figcaption>
+      </figure>
     </section>
 
     <section id="flight-1901" class="container layout">
@@ -100,6 +151,19 @@ const lift = computed(() => (speed.value / 20) ** 2);
       <AviationPhoto flyer />
     </section>
 
+    <section id="flight-1939" class="container layout">
+      <div>
+        <time>1939</time>
+        <h2>{{ copy.turbine }}</h2>
+        <p>{{ copy.firstJet }}</p>
+        <p>{{ copy.compare }}</p>
+      </div>
+      <figure>
+        <img src="/images/cosmos/course/he178.webp" width="1060" height="658" loading="lazy" alt="Heinkel He 178">
+        <figcaption>{{ i18n.isEn ? 'Heinkel He 178' : '亨克尔 He 178 喷气机' }}</figcaption>
+      </figure>
+    </section>
+
     <section id="flight-1947" class="container layout">
       <div>
         <time>1947</time>
@@ -143,12 +207,13 @@ const lift = computed(() => (speed.value / 20) ** 2);
     <section class="container transition">
       <h2>{{ copy.space }}</h2>
       <p>{{ copy.vacuum }}</p>
+      <p class="credit">{{ i18n.isEn ? 'Historical illustrations from Retracing the Journey to Space, slides 23–26.' : '手稿、飞艇、滑翔机和喷气机图片选自《重走太空探索之路》第 23–26 页。' }}</p>
       <a class="source" href="https://www.nasa.gov/learning-resources/for-kids-and-students/what-is-a-rocket/" target="_blank" rel="noopener noreferrer">NASA · What Is a Rocket? ↗</a>
     </section>
     <footer class="container">
-      <RouterLink class="back" to="/discover/space#space-aviation">← {{ i18n.t('cosmos.kicker') }}</RouterLink>
-      <RouterLink class="space-button" to="/discover/space#space-spaceflight">
-        {{ copy.next }} · {{ i18n.t('cosmos.flightTitle') }} <span aria-hidden="true">→</span>
+      <RouterLink class="back" :to="{ name: 'space-how-it-works' }">← {{ i18n.t('cosmos.courseSolar') }}</RouterLink>
+      <RouterLink class="space-button" :to="{ name: 'space-spaceflight' }">
+        {{ i18n.isEn ? 'Part 3' : '第三篇' }} · {{ i18n.t('cosmos.courseOrbit') }} <span aria-hidden="true">→</span>
       </RouterLink>
     </footer>
   </article>
@@ -165,6 +230,12 @@ const lift = computed(() => (speed.value / 20) ** 2);
 .cover { padding-block: 24px 36px; position: relative; }
 .cover > div { display: grid; grid-template-columns: 1fr auto; align-items: end; }
 .cover .back { grid-column: 1 / -1; justify-self: start; }
+.part { grid-column: 1 / -1; display: block; width: fit-content; color: #ff795f; margin-top: 16px; }
+.layout > figure { margin: 0; }
+.layout > figure img { width: 100%; height: auto; max-height: 440px; object-fit: contain; }
+figcaption, .credit { font-size: 14px; color: var(--ink-2); }
+figcaption { text-align: center; margin-top: 10px; }
+summary { color: var(--physics); cursor: pointer; padding: 10px 0; }
 .cover figure { margin-top: -24px; }
 h1, h2 { font-family: var(--font-sans); line-height: 1.2; }
 h1 { font-size: clamp(32px, 3.9vw, 56px); margin-block-start: 16px; }
@@ -175,7 +246,7 @@ header p { font-size: clamp(15px, 1.3vw, 20px); margin: 0; }
 .source { display: inline-block; margin-right: 18px; }
 .back, .source { font-size: 14px; color: var(--physics); }
 a:not(.space-button):hover { text-decoration: underline; text-underline-offset: 5px; }
-nav { display: grid; grid-template-columns: repeat(7, 1fr); border-block: 1px solid var(--rule); }
+nav { display: grid; grid-template-columns: repeat(5, 1fr); border-block: 1px solid var(--rule); }
 nav a { padding: 16px 0; font-weight: 600; }
 time { color: #ff654f; font: italic 700 18px var(--font-display); letter-spacing: .1em; }
 nav time { display: block; margin-bottom: 6px; }
@@ -213,12 +284,11 @@ footer { flex-wrap: wrap; padding-block: 36px 64px; }
   .cover > div { display: block; }
   header p { margin-top: 12px; }
   .cover figure { margin-top: 0; }
-  nav { grid-template-columns: repeat(4, 1fr); }
 }
 @media (max-width: 760px) {
   .layout { grid-template-columns: 1fr; gap: 24px; }
   nav a { padding-inline-end: 6px; font-size: 14px; }
-  nav { grid-template-columns: repeat(3, 1fr); }
+  nav { grid-template-columns: repeat(2, 1fr); }
   dl div { gap: 10px; }
   footer .space-button { font-size: 13px; padding-inline: 12px; gap: 10px; }
 }

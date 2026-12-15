@@ -39,6 +39,10 @@ export const messages = {
       quoteTranslation: 'Space knows no bounds; time knows no end.',
       quoteAttribution: '—— 张衡《灵宪》',
       observe: '开始探索',
+      courseTitle: '重走太空探索之路',
+      courseSolar: '太阳系的运行',
+      courseAir: '飞向天空',
+      courseOrbit: '迈向星辰',
       earthset: '地落',
       earthsetCredit: '阿耳忒弥斯 II 号 · NASA · 2026.04.06',
       earthsetAlt: '一弯蓝白色的地球正落向布满陨石坑的月面边缘',
@@ -54,7 +58,7 @@ export const messages = {
       },
       skyTitle: '天文观测',
       aviationTitle: '航空技术进步',
-      aviationIntro: '从随风飘行的热气球，到能横跨大陆的喷气客机，看看人类怎样学会升空、转向和加速，再转动三维模型，近看中国商飞 C919。',
+      aviationIntro: '从达·芬奇的手稿到中国商飞 C919，看看气球、飞艇、滑翔机和喷气客机怎样离开地面。',
       aviationLink: '探索飞行原理',
       sky: {
         solarSystem: {
@@ -322,6 +326,10 @@ export const messages = {
     cosmos: {
       kicker: 'Explore Space',
       observe: 'Start exploring',
+      courseTitle: 'Retracing the Journey to Space',
+      courseSolar: 'The Solar System in Motion',
+      courseAir: 'Taking Flight',
+      courseOrbit: 'Reaching for the Stars',
       earthset: 'Earthset',
       earthsetCredit: 'Artemis II · NASA · 2026.04.06',
       earthsetAlt: 'A blue and white crescent Earth setting behind the cratered lunar limb',
@@ -337,7 +345,7 @@ export const messages = {
       },
       skyTitle: 'Observing the Sky',
       aviationTitle: 'Advances in Aviation',
-      aviationIntro: 'From drifting balloons to jet airliners, follow the story of lift, steering and propulsion, then explore the COMAC C919 in 3D.',
+      aviationIntro: 'From Leonardo’s sketches to the COMAC C919, discover how balloons, airships, gliders and jet airliners get off the ground.',
       aviationLink: 'Explore the science of flight',
       sky: {
         solarSystem: {

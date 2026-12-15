@@ -150,8 +150,8 @@ const router = createRouter({
         discovery: true,
         title: '人类太空探索',
         titleEn: 'Human Space Exploration',
-        description: '从 V-2 火箭与火箭方程出发，了解人造卫星、载人航天、登月、旅行者计划、国际空间站和星舰。',
-        descriptionEn: 'Explore rocket physics, Sputnik, Gagarin, Apollo 11, Voyager, the International Space Station and Starship.',
+        description: '从第一宇宙速度出发，了解人造卫星、载人登月、旅行者计划、中国航天与火箭回收。',
+        descriptionEn: 'Explore orbital speed, Sputnik, Apollo, Voyager, China’s space programme and reusable rockets.',
       },
     },
     {
@@ -160,10 +160,10 @@ const router = createRouter({
       component: () => import('@/views/SpaceAchievementsView.vue'),
       meta: {
         discovery: true,
-        title: '航天成就展：从天空到太空',
-        titleEn: 'Spaceflight Achievements: From the Sky to Space',
-        description: '从热气球、莱特飞行者到空间站与火星车，按时间讲述人类离开地面、进入太空的重要成就。',
-        descriptionEn: 'From hot-air balloons and the Wright Flyer to space stations and Mars rovers, the milestones of humanity leaving the ground and entering space.',
+        title: '航天成就展',
+        titleEn: 'Spaceflight Achievements',
+        description: '这里什么也没有。后面的区域以后再来探索吧。',
+        descriptionEn: 'Nothing here yet. Come back later to explore what lies ahead.',
       },
     },
     {

@@ -10,8 +10,14 @@ const i18n = useI18n();
     <RouterLink class="back" :to="{ name: 'discovery-space', hash: '#space-spaceflight' }">
       ← {{ i18n.t('cosmos.kicker') }}
     </RouterLink>
+    <RouterLink class="part" to="/discover/space#space-spaceflight">{{ i18n.isEn ? 'Part 3' : '第三篇' }} · {{ i18n.t('cosmos.courseOrbit') }}</RouterLink>
     <h1>{{ i18n.t('cosmos.flightTitle') }}</h1>
     <SpaceflightStory />
+    <footer>
+      <RouterLink :to="{ name: 'space-aviation' }">← {{ i18n.t('cosmos.courseAir') }}</RouterLink>
+      <RouterLink to="/discover/space#space-spaceflight">{{ i18n.t('cosmos.kicker') }} ↑</RouterLink>
+      <RouterLink class="space-button" :to="{ name: 'space-achievements' }">{{ i18n.t('cosmos.achievements.title') }} →</RouterLink>
+    </footer>
   </article>
 </template>
 
@@ -24,8 +30,10 @@ const i18n = useI18n();
 }
 .back { color: var(--space-muted); }
 .back:hover { color: var(--ink); }
+.part { display: block; width: fit-content; margin-top: 28px; color: #ff795f; }
+footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; margin-top: 42px; padding-top: 24px; border-top: 1px solid var(--rule); }
 h1 {
-  margin-block: clamp(24px, 3vw, 48px);
+  margin-block: 8px clamp(24px, 3vw, 48px);
   font-size: clamp(34px, 4.6vw, 66px);
 }
 </style>

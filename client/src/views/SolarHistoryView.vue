@@ -305,7 +305,7 @@ async function enlarge(key) {
           sizes="(max-width: 760px) 100vw, (max-width: 1280px) 65vw, 820px"
           :alt="tr('太阳与八颗行星的轨道示意图', 'Illustration of the Sun and eight planetary orbits')" />
         <div class="headline">
-          <p class="era">{{ tr('行星运动史', 'A history of planetary motion') }}</p>
+          <RouterLink class="era" to="/discover/space#space-solar-system">{{ tr('第一篇', 'Part 1') }} · {{ i18n.t('cosmos.courseSolar') }}</RouterLink>
           <h1>{{ i18n.t('cosmos.sky.solarSystem.title') }}</h1>
           <blockquote lang="zh-CN">
             天何所沓？十二焉分？<br />日月安属？列星安陈？
@@ -566,6 +566,9 @@ async function enlarge(key) {
             <RouterLink class="return-sky" :to="{ name: 'space-solar-viewer' }">
               <img src="/images/cosmos/earthset-1440.webp" loading="lazy" alt="" />
               <span>{{ tr('进入三维太阳系', 'Explore the solar system in 3D') }}　→</span>
+            </RouterLink>
+            <RouterLink class="back" :to="{ name: 'space-aviation' }">
+              {{ tr('第二篇', 'Part 2') }} · {{ i18n.t('cosmos.courseAir') }} →
             </RouterLink>
           </template>
 
