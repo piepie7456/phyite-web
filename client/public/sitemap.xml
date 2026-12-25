@@ -37,13 +37,67 @@
     <loc>https://phyite.cn/discover/space/solar-system/how-it-works/models</loc>
   </url>
   <url>
-    <loc>https://phyite.cn/discover/geology</loc>
+    <loc>https://phyite.cn/discover/geography</loc>
+  </url>
+  <url>
+    <loc>https://phyite.cn/discover/geography/earth</loc>
+  </url>
+  <url>
+    <loc>https://phyite.cn/discover/geography/geology</loc>
+  </url>
+  <url>
+    <loc>https://phyite.cn/discover/geography/atmosphere</loc>
+  </url>
+  <url>
+    <loc>https://phyite.cn/discover/geography/resources</loc>
+  </url>
+  <url>
+    <loc>https://phyite.cn/discover/geography/human</loc>
+  </url>
+  <url>
+    <loc>https://phyite.cn/discover/geography/water-cycle</loc>
+  </url>
+  <url>
+    <loc>https://phyite.cn/discover/geography/topics</loc>
+  </url>
+  <url>
+    <loc>https://phyite.cn/discover/geography/lab</loc>
+  </url>
+  <url>
+    <loc>https://phyite.cn/discover/geography/climate</loc>
+  </url>
+  <url>
+    <loc>https://phyite.cn/discover/geography/river</loc>
   </url>
   <url>
     <loc>https://phyite.cn/discover/ocean</loc>
   </url>
   <url>
+    <loc>https://phyite.cn/discover/ocean/waves</loc>
+  </url>
+  <url>
+    <loc>https://phyite.cn/discover/ocean/tides</loc>
+  </url>
+  <url>
+    <loc>https://phyite.cn/discover/ocean/currents</loc>
+  </url>
+  <url>
+    <loc>https://phyite.cn/discover/ocean/zones</loc>
+  </url>
+  <url>
+    <loc>https://phyite.cn/discover/ocean/dive</loc>
+  </url>
+  <url>
     <loc>https://phyite.cn/discover/ecology</loc>
+  </url>
+  <url>
+    <loc>https://phyite.cn/discover/ecology/soil-island</loc>
+  </url>
+  <url>
+    <loc>https://phyite.cn/discover/ecology/habitats</loc>
+  </url>
+  <url>
+    <loc>https://phyite.cn/discover/ecology/field-notes</loc>
   </url>
   <url>
     <loc>https://phyite.cn/explore/math/junior</loc>

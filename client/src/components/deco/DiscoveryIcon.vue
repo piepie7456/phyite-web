@@ -1,12 +1,12 @@
 <script setup>
 import space from '/icons/discovery/cosmos.svg?raw';
 import ecology from '/icons/discovery/ecology.svg?raw';
-import geology from '/icons/discovery/geology.svg?raw';
+import geography from '/icons/discovery/geology.svg?raw';
 import ocean from '/icons/discovery/ocean.svg?raw';
 
 defineProps({ topic: { type: Object, required: true } });
 
-const icons = { space, ecology, geology, ocean };
+const icons = { space, ecology, geography, ocean };
 const iconMask = (id) => `url("data:image/svg+xml,${encodeURIComponent(icons[id])}")`;
 </script>
 

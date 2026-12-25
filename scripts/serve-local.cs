@@ -26,7 +26,7 @@ public sealed class PhyiteLocalServer : IDisposable
     private readonly string root;
     private readonly HashSet<string> routes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        "/", "/discover/space/solar-system", "/discover/space/solar-system/viewer"
+        "/", "/discover/geology", "/discover/space/solar-system", "/discover/space/solar-system/viewer"
     };
     private TcpListener listener;
     private string host;

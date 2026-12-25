@@ -72,6 +72,8 @@ async function verifySource() {
   verifyController = controller;
   try {
     const response = await fetch(item.value.file, { method: 'HEAD', signal: controller.signal });
+    // 某些静态托管只响应 GET。HEAD 不受支持时交给 iframe 和超时逻辑处理。
+    if (response.status === 405 || response.status === 501) return;
     if (!response.ok) throw new Error(String(response.status));
   } catch (err) {
     if (err?.name !== 'AbortError' && verifyController === controller) {

@@ -1,0 +1,42 @@
+@font-face {
+  font-family: 'Ecology Titles';
+  src: url('../assets/fonts/ecology-titles.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+3000-303F, U+4E00-9FFF, U+FF00-FFEF;
+}
+
+.eco-theme {
+  --font-serif-cn: "Ecology Titles", "Songti SC", "SimSun", serif;
+  --font-display: "Cormorant Garamond", var(--font-serif-cn);
+  --forest: #101f17;
+  --leaf: #c6ed82;
+  --dew: #f8f9ec;
+  --lichen: #c0cfbb;
+  --gold: #ceee80;
+}
+main.eco-theme {
+  background: var(--forest);
+  color: var(--dew);
+  scroll-margin-top: var(--header-height);
+}
+.header.eco-theme, .header.eco-theme.scrolled {
+  --paper: #0e1c14;
+  --paper-2: #243828;
+  --card: #192d20;
+  --ink: var(--dew);
+  --ink-2: #e7eee1;
+  --ink-3: #bfceba;
+  --rule: #deedcf30;
+  --rule-strong: #deedcf65;
+  --math: #ffc3a1;
+  --biology: var(--leaf);
+  --physics: #a8dcf6;
+  --chemistry: #e3c4fc;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 1px 0 #def4c921;
+}
+.header.eco-theme .brand img { filter: brightness(0) invert(1); }
+.header.eco-theme .word em, .header.eco-theme .nav-link.active { color: var(--leaf); }
+.header.eco-theme .nav-link::after { background: var(--leaf); }

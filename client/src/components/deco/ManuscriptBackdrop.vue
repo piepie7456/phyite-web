@@ -295,6 +295,13 @@ onBeforeUnmount(() => {
   from { opacity: 0; }
 }
 
+@media (min-width: 961px) {
+  .v-hero :is(.orbit, .dna, .set-square, .f1, .f3, .f5, .f7, .eraser, .f4) { display: none; }
+  .v-hero .protractor { top: 3%; left: 44%; opacity: .12; }
+  .v-hero .wave { bottom: 0; left: 10%; opacity: .11; }
+  .v-hero .f2 { left: 24%; top: 8%; }
+}
+
 /* compact variant for inner pages */
 .v-page .orbit { width: 320px; top: -80px; right: -60px; }
 .v-page .dna { top: 14px; right: 6%; width: 44px; }

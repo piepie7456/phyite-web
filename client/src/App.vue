@@ -11,7 +11,16 @@ const i18n = useI18n();
 const isCosmos = computed(() => route.name === 'discovery-space');
 const isSolarViewer = computed(() => route.name === 'space-solar-viewer');
 const isCosmosTheme = computed(() => isCosmos.value || route.name?.startsWith('space-'));
+const GeographyFooter = defineAsyncComponent(() => import('@/components/GeographyFooter.vue'));
 const CosmosFooter = defineAsyncComponent(() => import('@/components/CosmosFooter.vue'));
+const OceanFooter = defineAsyncComponent(() => import('@/components/OceanFooter.vue'));
+const EcologyFooter = defineAsyncComponent(() => import('@/components/EcologyFooter.vue'));
+const theme = computed(() => ({
+  'cosmos-theme': isCosmosTheme.value,
+  'geo-theme': route.meta.geography,
+  'ocean-theme': route.meta.ocean,
+  'eco-theme': route.meta.ecology,
+}));
 
 // 语言切换时，用路由 meta 刷新标题与描述（自设元信息的页面由其 watchEffect 处理）
 watch(() => i18n.locale, () => {
@@ -21,14 +30,17 @@ watch(() => i18n.locale, () => {
 
 <template>
   <a class="skip-link" href="#main">{{ i18n.t('a11y.skip') }}</a>
-  <SiteHeader v-if="!isSolarViewer" :cosmos="isCosmosTheme" :class="{ 'cosmos-theme': isCosmosTheme }" />
-  <main id="main" tabindex="-1" :class="{ 'cosmos-theme': isCosmosTheme }">
+  <SiteHeader v-if="!isSolarViewer" :cosmos="isCosmosTheme" :class="theme" />
+  <main id="main" tabindex="-1" :class="theme">
     <RouterView v-slot="{ Component, route: r }">
       <component :is="Component" :key="r.path" />
     </RouterView>
   </main>
   <CosmosFooter v-if="isCosmos" class="cosmos-theme" />
-  <SiteFooter v-else-if="route.name && !isCosmosTheme" :style="route.name === 'home' ? { '--footer-gap': '0px' } : undefined" />
+  <GeographyFooter v-else-if="route.meta.geography" class="geo-theme" />
+  <OceanFooter v-else-if="route.meta.ocean" class="ocean-theme" />
+  <EcologyFooter v-else-if="route.meta.ecology" class="eco-theme" />
+  <SiteFooter v-else-if="route.name && !isCosmosTheme" :class="theme" :style="route.name === 'home' ? { '--footer-gap': '0px' } : undefined" />
 </template>
 
 <style>

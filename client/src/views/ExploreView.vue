@@ -139,6 +139,8 @@ h1 em {
   color: var(--ink-3);
 }
 
+.axis-label:lang(zh) { font-style: normal; color: var(--ink-2); }
+
 /* subject seals */
 .seals {
   display: flex;

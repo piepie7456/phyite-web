@@ -8,6 +8,7 @@ const props = defineProps({
   src: { type: String, required: true },
   srcset: String,
   avifSrcset: String,
+  mobileSrc: String,
   sizes: String,
   loading: String,
 });
@@ -34,6 +35,7 @@ const resolvedSizes = computed(() => props.sizes?.replace(/^auto,\s*/, ''));
 
 <template>
   <picture>
+    <source v-if="ready && mobileSrc && !useFallback" media="(max-width: 700px)" :srcset="mobileSrc" />
     <source v-if="ready && avifSrcset && !useFallback" type="image/avif" :srcset="avifSrcset" :sizes="resolvedSizes" />
     <img
       ref="image" v-bind="$attrs" :loading="loading" :sizes="resolvedSizes"

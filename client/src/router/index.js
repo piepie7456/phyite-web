@@ -9,7 +9,10 @@ import { createRouter, createWebHistory } from 'vue-router';
 import { subjectById, stageById } from '@/data/taxonomy';
 import { findAnimation } from '@/data/catalog';
 import { earthset } from '@/data/cosmos-hero';
+import { geographyChapters } from '@/data/geography-chapters';
+import { oceanChapters } from '@/data/ocean-chapters';
 import { discoveryTopics } from '@/data/discovery';
+import { ecologyChapters } from '@/data/ecology-chapters';
 import { useI18n } from '@/stores/i18n';
 import { applyRouteMeta } from '@/utils/seo';
 
@@ -31,6 +34,13 @@ function preloadEarthset() {
   document.head.append(link);
   earthsetPreload = link;
 }
+
+const discoveryViews = {
+  space: () => import('@/views/CosmosView.vue'),
+  geography: () => import('@/views/GeographyView.vue'),
+  ocean: () => import('@/views/OceanView.vue'),
+  ecology: () => import('@/views/EcologyView.vue'),
+};
 
 const router = createRouter({
   history: createWebHistory(),
@@ -61,22 +71,63 @@ const router = createRouter({
       path: '/explore/:subject/:stage',
       name: 'collection',
       component: () => import('@/views/CollectionView.vue'),
-      beforeEnter: (to) => (subjectById[to.params.subject] && stageById[to.params.stage] ? true : { name: 'not-found', params: { p: to.path.slice(1).split('/') } }),
     },
+    { path: '/discover/geology', redirect: { name: 'discovery-geography' } },
     ...discoveryTopics.map((topic) => ({
       path: `/discover/${topic.id}`,
       name: `discovery-${topic.id}`,
-      component: topic.id === 'space'
-        ? () => import('@/views/CosmosView.vue')
-        : () => import('@/views/DiscoveryView.vue'),
+      component: discoveryViews[topic.id] ?? (() => import('@/views/DiscoveryView.vue')),
       beforeEnter: topic.id === 'space' ? preloadEarthset : undefined,
-      props: topic.id === 'space' ? false : { topic },
+      props: topic.questions ? { topic } : false,
       meta: {
         discovery: true,
+        ecology: topic.id === 'ecology',
+        geography: topic.id === 'geography',
+        ocean: topic.id === 'ocean',
         title: topic.name,
         titleEn: topic.en,
         description: topic.description,
         descriptionEn: topic.descriptionEn,
+      },
+    })),
+    ...ecologyChapters.map(chapter => ({
+      path: '/discover/ecology/' + chapter.id,
+      name: 'ecology-' + chapter.id,
+      component: () => import('@/views/EcologyChapterView.vue'),
+      props: { chapter },
+      meta: {
+        discovery: true, ecology: true,
+        title: chapter.title[0],
+        titleEn: chapter.title[1],
+        description: chapter.intro[0],
+        descriptionEn: chapter.intro[1],
+      },
+    })),
+    ...oceanChapters.map(chapter => ({
+      path: '/discover/ocean/' + chapter.id,
+      name: 'ocean-' + chapter.id,
+      component: () => import('@/views/OceanChapterView.vue'),
+      props: { chapter },
+      meta: {
+        discovery: true, ocean: true,
+        title: chapter.name[0] + ' · 海洋',
+        titleEn: chapter.name[1] + ' · Ocean',
+        description: chapter.intro[0],
+        descriptionEn: chapter.intro[1],
+      },
+    })),
+    ...geographyChapters.map((chapter) => ({
+      path: '/discover/geography/' + chapter.id,
+      name: 'geography-' + chapter.id,
+      component: () => import('@/views/GeographyChapterView.vue'),
+      props: { chapter },
+      meta: {
+        discovery: true,
+        geography: true,
+        title: chapter.title[0],
+        titleEn: chapter.title[1],
+        description: chapter.intro[0],
+        descriptionEn: chapter.intro[1],
       },
     })),
     {
@@ -206,7 +257,6 @@ const router = createRouter({
       path: '/a/:id',
       name: 'player',
       component: () => import('@/views/PlayerView.vue'),
-      beforeEnter: (to) => (findAnimation(to.params.id)?.file ? true : { name: 'not-found', params: { p: to.path.slice(1).split('/') } }),
     },
     {
       path: '/:p(.*)*',
@@ -228,12 +278,37 @@ const router = createRouter({
       const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       const el = document.getElementById(to.hash.slice(1));
       // 延伸阅读按需挂载，组件就绪后会定位到对应章节。
-      if (!el && to.name === 'space-how-it-works') return false;
-      const top = el ? Number.parseFloat(getComputedStyle(el).scrollMarginTop) || 0 : 0;
-      return { el: el ?? to.hash, top, behavior: reduce || from.path !== to.path ? 'instant' : 'smooth' };
+      if (!el) return false;
+      const top = Number.parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+      return { el, top, behavior: reduce || from.path !== to.path ? 'instant' : 'smooth' };
     }
     return { top: 0, behavior: 'instant' };
   },
+});
+
+// 同一条路由只改参数时不会再跑 beforeEnter，前进、后退也需要校验。
+router.beforeEach(to => {
+  const invalidCollection = to.name === 'collection' &&
+    (!Object.prototype.hasOwnProperty.call(subjectById, to.params.subject) ||
+     !Object.prototype.hasOwnProperty.call(stageById, to.params.stage));
+  const invalidPlayer = to.name === 'player' && !findAnimation(to.params.id)?.file;
+  if (invalidCollection || invalidPlayer) {
+    return { name: 'not-found', params: { p: to.path.slice(1).split('/') }, query: to.query, hash: to.hash };
+  }
+});
+
+// 兼容拆页前收藏的生态专题锚点。
+router.beforeEach((to) => {
+  if (to.name !== 'discovery-ecology' || !to.hash) return;
+  const chapter = ecologyChapters.find(item => item.id === to.hash.slice(1));
+  if (chapter) return { name: 'ecology-' + chapter.id, query: to.query };
+});
+
+// 兼容拆页前收藏的地理专题锚点。
+router.beforeEach((to) => {
+  if (to.name !== 'discovery-geography' || !to.hash) return;
+  const chapter = geographyChapters.find(item => item.id === to.hash.slice(1));
+  if (chapter) return { name: 'geography-' + chapter.id, query: to.query };
 });
 
 router.afterEach((to) => {

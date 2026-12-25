@@ -1,0 +1,81 @@
+@font-face {
+  font-family: 'Geography Titles';
+  src: url('../assets/fonts/geography-titles.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+3000-303F, U+4E00-9FFF, U+FF00-FFEF;
+}
+
+.geo-theme {
+  --font-serif-cn: "Geography Titles", "Songti SC", "SimSun", serif;
+  --font-display: "Cormorant Garamond", var(--font-serif-cn);
+  /* 松绿与暖金 */
+  --geo: #092c27;
+  --geo-light: #103d34;
+  --geo-dark: #072620;
+  --geo-glow: #235f4e;
+  --geo-panel: #e7ecdf;
+  --geo-paper: #f1f3e9;
+  --sand: #f5d496;
+  --mist: #c1d7ce;
+  --geo-ink: #204f40;
+  --gold: #daa852;
+}
+main.geo-theme {
+  background: var(--geo);
+  color: #fffaf0;
+}
+.header.geo-theme {
+  --paper: var(--geo-dark);
+  --paper-2: #214b40;
+  --card: var(--geo);
+  --ink: #fffaf0;
+  --ink-2: #dfede6;
+  --ink-3: #b6cec4;
+  --rule: #fffaf02b;
+  --rule-strong: #fffaf058;
+  --math: #ffa886;
+  --physics: #8dcbef;
+  --biology: #9cdcaa;
+  --chemistry: #d5b5f5;
+  background: var(--geo-dark);
+  color: var(--ink);
+}
+.header.geo-theme .brand img {
+  filter: brightness(0) invert(1);
+}
+.header.geo-theme .nav-link::after { background: var(--sand); }
+.header.geo-theme .word em { color: var(--sand); }
+.geo-lesson {
+  color: var(--geo-ink);
+  background: var(--card);
+  border-radius: 12px;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  align-items: stretch;
+}
+.geo-lesson .figure {
+  display: grid;
+  align-content: center;
+  background: #08231f;
+  color: var(--mist);
+  padding: 24px;
+  text-align: center;
+}
+.geo-lesson .figure svg { width:100%; }
+.geo-lesson .copy { padding: clamp(20px,3vw,42px); }
+.geo-lesson h2 { font-size: clamp(24px,2.2vw,32px); line-height:1.35; margin: 16px 0; }
+.geo-lesson p { line-height:1.9; margin:14px 0; }
+.geo-lesson button { background:transparent; color:inherit; cursor:pointer; border:1px solid #697f7488; padding:8px 12px; border-radius:7px; margin:3px; min-height:44px; font-size:14px; }
+.geo-lesson button:is(:hover,[aria-pressed=true]) { background:var(--geo-ink); color:white; }
+.geo-lesson input { accent-color:var(--geo-ink); }
+.geo-lesson input[type=range] { width:100%; display:block; margin:8px 0 18px; height:28px; }
+.geo-lesson label { display:block; margin-top:14px; }
+.geo-lesson output { font-size:22px; font-weight:600; display:block; padding-block:12px; border-block:1px solid var(--rule); }
+.geo-lesson details { margin-top:18px; }
+.geo-lesson summary { cursor:pointer; font-weight:600; padding-block:8px; }
+@media(max-width:800px) {
+  .geo-lesson { grid-template-columns:100%; }
+  .geo-lesson .figure { padding:14px; }
+}

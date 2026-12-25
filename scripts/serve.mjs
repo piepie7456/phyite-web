@@ -82,7 +82,10 @@ function isSpaRoute(pathname) {
   const clean = pathname.replace(/\/+$/, '') || '/';
   if (clean === '/') return true;
   if (clean === '/explore') return true;
-  if (/^\/discover\/(?:space|geology|ocean|ecology)$/.test(clean)) return true;
+  if (/^\/discover\/(?:space|geography|geology|ocean|ecology)$/.test(clean)) return true;
+  if (/^\/discover\/ecology\/(?:soil-island|habitats|field-notes)$/.test(clean)) return true;
+  if (/^\/discover\/ocean\/(?:waves|tides|currents|zones|dive)$/.test(clean)) return true;
+  if (/^\/discover\/geography\/(?:water-cycle|topics|lab|climate|river|earth|geology|atmosphere|resources|human)$/.test(clean)) return true;
   if (/^\/discover\/space\/(?:gallery|navigation|aviation|spaceflight|apollo-11|achievements)$/.test(clean)) return true;
   if (/^\/discover\/space\/solar-system(?:\/(?:viewer|planets|how-it-works(?:\/models)?))?$/.test(clean)) return true;
   const collection = clean.match(/^\/explore\/([^/]+)\/([^/]+)$/);

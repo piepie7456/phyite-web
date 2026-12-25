@@ -72,8 +72,30 @@ onBeforeUnmount(() => observer?.disconnect());
             <path d="M92 44 L105 48 L104 34" style="--len: 40; --delay: 1.8s" />
           </svg>
         </div>
+        <RouterLink to="/a/pendulum" class="experiment" :aria-label="i18n.t('home.lede1')">
+          <svg viewBox="0 0 360 320" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <g stroke-width="1.4">
+              <path d="M119 35H241M130 26l-8 9m22-9-8 9m22-9-8 9m22-9-8 9m22-9-8 9m22-9-8 9m22-9-8 9m22-9-8 9m22-9-8 9"/>
+              <path d="M180 35V266M180 35L66 232" stroke-dasharray="4 6" opacity=".6"/>
+              <path d="M49 222A228 228 0 0 0 311 222" stroke-dasharray="3 5"/>
+              <path d="M180 98A63 63 0 0 0 211.5 89.6M180 257v12" />
+              <circle cx="66" cy="232" r="17" stroke-dasharray="4 4" opacity=".65"/>
+              <circle cx="180" cy="263" r="17" opacity=".35"/>
+            </g>
+            <g class="bob">
+              <path d="M180 35V263" stroke-width="2.2"/>
+              <circle cx="180" cy="263" r="18" fill="var(--physics)" stroke-width="2"/>
+              <path d="M166 264q1-12 13-14" stroke="var(--paper)" stroke-width="3"/>
+            </g>
+            <circle cx="180" cy="35" r="5" fill="var(--math)" stroke="var(--paper)"/>
+            <g stroke="none" fill="currentColor" font-size="24" font-style="italic">
+              <text x="198" y="118">θ</text><text x="254" y="140">L</text>
+            </g>
+          </svg>
+          <span>{{ i18n.isEn ? 'Try the pendulum' : '试一试单摆' }} ↗</span>
+        </RouterLink>
         <p class="lede fade-up" style="--delay: .25s">
-          {{ i18n.t('home.lede1') }}<br />
+          <RouterLink to="/a/pendulum">{{ i18n.t('home.lede1') }}</RouterLink>
           {{ i18n.t('home.lede2') }}
         </p>
         <div class="cta fade-up" style="--delay: .25s">
@@ -211,11 +233,6 @@ onBeforeUnmount(() => observer?.disconnect());
 </template>
 
 <style scoped>
-.motto,
-.about-sub,
-:deep(.anim-card.framed .body > p),
-.lede,
-.about-lead,
 .quote-cn {
   font-family: var(--font-serif-cn);
 }
@@ -253,7 +270,7 @@ onBeforeUnmount(() => observer?.disconnect());
   margin-right: 14px;
 }
 .title {
-  font-size: clamp(64px, 11vw, 168px);
+  font-size: clamp(64px, 10.6vw, 152px);
   font-weight: 600;
   line-height: 0.92;
   letter-spacing: -0.025em;
@@ -275,8 +292,8 @@ onBeforeUnmount(() => observer?.disconnect());
 }
 .note {
   position: absolute;
-  top: 40px;
-  left: min(66vw, 760px);
+  top: -14px;
+  left: 61%;
   font-size: 30px;
   color: var(--math);
   rotate: -8deg;
@@ -321,11 +338,33 @@ onBeforeUnmount(() => observer?.disconnect());
   width: 110px;
   margin: -4px 0 0 40px;
 }
+.experiment {
+  position: absolute;
+  right: 4%;
+  top: 14%;
+  width: 31%;
+  text-align: center;
+  color: var(--physics);
+  font: 500 14px var(--font-sans);
+  letter-spacing: .08em;
+}
+.experiment svg { font-family: var(--font-display); }
+.bob { transform-origin: 180px 35px; transform: rotate(-30deg); }
+.experiment:is(:hover, :focus-visible) .bob { animation: swing 2s ease-in-out 2; }
+.experiment:is(:hover, :focus-visible) span, .lede a:hover { text-decoration: underline; text-underline-offset: .3em; }
+@keyframes swing { 50% { transform: rotate(30deg); } }
+.lede a {
+  display: block;
+  font-weight: 600;
+  font-size: 1.24em;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
 .lede {
-  max-width: 36em;
+  max-width: min(36em, 59%);
   text-wrap: balance;
   margin: 36px 0 0;
-  font-size: clamp(16px, 1.5vw, 19px);
+  font-size: clamp(16px, 1.4vw, 18px);
   line-height: 1.95;
   color: var(--ink-2);
 }
@@ -467,7 +506,7 @@ onBeforeUnmount(() => observer?.disconnect());
 .sname h3 {
   font-family: var(--font-serif-cn);
   font-size: clamp(24px, 2.4vw, 32px);
-  font-weight: 900;
+  font-weight: 700;
   color: var(--c);
 }
 .sname i {
@@ -478,7 +517,7 @@ onBeforeUnmount(() => observer?.disconnect());
 .motto {
   margin: 10px 0 12px;
   color: var(--ink-2);
-  font-size: clamp(13px, 1.1vw, 15px);
+  font-size: clamp(14px, 1.1vw, 15px);
 }
 .count {
   margin-top: auto;
@@ -697,7 +736,8 @@ onBeforeUnmount(() => observer?.disconnect());
   .featured {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .note {
+  .lede { max-width: 36em; }
+  .experiment, .note {
     display: none;
   }
 }
@@ -717,15 +757,19 @@ onBeforeUnmount(() => observer?.disconnect());
     margin-inline-end: 8px;
   }
   .title {
-    font-size: clamp(44px, 15.5vw, 82px);
+    font-size: clamp(44px, 18vw, 90px);
     line-height: 0.96;
   }
   .lede {
-    margin-top: 20px;
-    line-height: 1.7;
+    margin-top: 24px;
+    font-size: 15px;
+    text-wrap: pretty;
+    line-height: 1.75;
   }
+  .lede a { font-size: clamp(16px, 4.6vw, 20px); }
+  .lede a::after { content: ' ↗'; color: var(--physics); }
   .cta {
-    gap: 8px;
+    gap: 10px;
     margin-top: 20px;
   }
   .cta .btn {
@@ -831,8 +875,8 @@ onBeforeUnmount(() => observer?.disconnect());
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .newton-cradle.is-revealed .cradle-ball {
-    animation: none;
+  .experiment .bob, .newton-cradle.is-revealed .cradle-ball {
+    animation: none !important;
   }
   .scroll-reveal,
   .stagger-item,

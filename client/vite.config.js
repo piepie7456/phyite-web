@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath, URL } from 'node:url';
 import katex from 'katex';
 import { catalog } from './src/data/catalog.js';
@@ -26,6 +27,19 @@ function compileFormulas() {
 export default defineConfig({
   plugins: [
     vue(),
+    {
+      name: 'standalone-animation-fonts',
+      apply: 'build',
+      async generateBundle() {
+        // 源文件可单独分发。网站里的沙箱页面使用系统字体，避免每个实验重复携带 Inter。
+        for (const { file } of catalog) {
+          if (!file?.startsWith('/animations/')) continue;
+          const html = await readFile(new URL('./public' + file, import.meta.url), 'utf8');
+          const source = html.replace(/\/\* BEGIN EMBEDDED INTER \*\/[\s\S]*?\/\* END EMBEDDED INTER \*\//, '');
+          if (source !== html) this.emitFile({ type: 'asset', fileName: file.slice(1), source });
+        }
+      },
+    },
     {
       name: 'static-formulas',
       resolveId(id) {

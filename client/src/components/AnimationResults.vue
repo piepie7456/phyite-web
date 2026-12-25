@@ -123,7 +123,8 @@ function clearFilters() {
   background: var(--card);
 }
 .search:focus-within {
-  border-color: var(--c);
+  border-color: var(--c, var(--physics));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c, var(--physics)) 16%, transparent);
 }
 .search svg {
   width: 18px;
@@ -149,6 +150,7 @@ function clearFilters() {
   font-weight: 500;
   color: var(--ink-3);
 }
+.filters-title:lang(zh) { font-style: normal; color: var(--ink-2); }
 .tags {
   display: flex;
   flex-wrap: wrap;
@@ -168,12 +170,14 @@ function clearFilters() {
   cursor: pointer;
 }
 .tags button:hover {
-  border-color: var(--c);
+  border-color: var(--c, var(--physics));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c, var(--physics)) 16%, transparent);
   color: var(--c);
 }
 .tags button.on {
   background: var(--c);
-  border-color: var(--c);
+  border-color: var(--c, var(--physics));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c, var(--physics)) 16%, transparent);
   color: var(--paper);
 }
 .check {

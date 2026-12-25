@@ -1,0 +1,59 @@
+@font-face {
+  font-family: 'Ocean Titles';
+  src: url('../assets/fonts/ocean-titles.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+  unicode-range: U+3000-303F, U+4E00-9FFF, U+FF00-FFEF;
+}
+
+body:has(main.ocean-theme) {
+  background: #021320;
+  color-scheme: dark;
+}
+body:has(main.ocean-theme)::before { content: none; }
+main.ocean-theme { scroll-margin-top: var(--header-height); }
+
+.ocean-theme {
+  --font-serif-cn: "Ocean Titles", "Songti SC", "SimSun", serif;
+  --font-display: "Cormorant Garamond", var(--font-serif-cn);
+  --sea: #70eee0;
+  --paper: #021320;
+  --paper-2: #0a3043;
+  --card: #082536;
+  --ink: #f2fbff;
+  --ink-2: #bcd4e0;
+  --ink-3: #92b4c4;
+  --rule: rgb(150 208 231 / 18%);
+  --rule-strong: rgb(150 208 231 / 42%);
+  --gold: var(--sea);
+  --math: var(--sea);
+  --chemistry: #beafff;
+  --biology: #78d7b2;
+  --physics: #68cfff;
+  --button-fill: #02172399;
+  --button-border: #70eee0aa;
+  --button-ink: var(--sea);
+  background-color: var(--paper);
+  color: var(--ink);
+}
+.ocean-theme a.space-button:is(:hover, :focus-visible) {
+  --button-fill: var(--sea);
+  --button-border: var(--sea);
+  --button-ink: var(--paper);
+}
+.ocean-theme .ocean-caption {
+  color: var(--sea);
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+}
+.ocean-theme .ocean-caption::before {
+  content: '';
+  width: 36px;
+  height: 1px;
+  background: currentColor;
+}

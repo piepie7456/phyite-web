@@ -14,6 +14,7 @@ const route = useRoute();
 const discoveryOpen = ref(false);
 const discoveryTrigger = ref(null);
 const langOpen = ref(false);
+const langTrigger = ref(null);
 const navOpen = ref(false);
 const nav = ref(null);
 const navTrigger = ref(null);
@@ -34,6 +35,11 @@ const onDocClick = (e) => {
 
 const onDocKeydown = (e) => {
   if (e.key !== 'Escape') return;
+  if (langOpen.value) {
+    langOpen.value = false;
+    langTrigger.value?.focus();
+    return;
+  }
   if (discoveryOpen.value) {
     const focusInMenu = document.activeElement?.closest('.discovery-dropdown');
     discoveryOpen.value = false;
@@ -107,6 +113,7 @@ watch(() => route.fullPath, closeAll);
 
 function selectLang(lang) {
   i18n.setLocale(lang);
+  langTrigger.value?.focus();
   langOpen.value = false;
 }
 </script>
@@ -177,9 +184,10 @@ function selectLang(lang) {
 
       <!-- 头部右侧区域 -->
       <div class="right">
-        <!-- 语言切换下拉栏（位于登录左侧） -->
+        <!-- 语言切换 -->
         <div class="dropdown lang-dropdown" :class="{ open: langOpen }" @focusout="onFocusOut($event, 'lang')">
           <button
+            ref="langTrigger"
             class="lang-btn"
             type="button"
             :aria-expanded="langOpen"
@@ -244,11 +252,21 @@ function selectLang(lang) {
   z-index: 50;
   transition: background 0.3s var(--ease), box-shadow 0.3s var(--ease);
 }
+.header.geo-theme, .header.geo-theme.scrolled {
+  background: var(--geo-dark);
+  box-shadow: 0 1px 0 var(--rule);
+}
 .header.scrolled {
   /* 近乎不透明的纸色底，替代 backdrop-filter：滚动时无需每帧重算模糊 */
   background: rgba(244, 239, 228, 0.96);
   box-shadow: 0 1px 0 var(--rule);
 }
+.header.ocean-theme, .header.ocean-theme.scrolled {
+  background: #031a2af7;
+  box-shadow: 0 1px 0 var(--rule);
+}
+.header.ocean-theme .brand img { filter: brightness(0) invert(1); }
+.header.ocean-theme .nav-link::after { background: var(--sea); }
 .header.cosmos-theme {
   background: rgba(4, 9, 15, .92);
   box-shadow: 0 1px 0 rgba(220, 235, 255, .14);

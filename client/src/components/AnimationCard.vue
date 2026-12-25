@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { subjectById, stageById, localName } from '@/data/taxonomy';
 import { localized } from '@/data/catalog';
 import { useI18n } from '@/stores/i18n';
+import LessonGlyph from './deco/LessonGlyph.vue';
 import SubjectGlyph from './deco/SubjectGlyph.vue';
 import MathText from './MathText.vue';
 
@@ -29,7 +30,9 @@ const view = computed(() => localized(props.item, i18n.isEn));
     :style="{ '--c': subject.color }"
   >
     <div class="cover">
-      <SubjectGlyph :subject="item.subject" :hide-labels="framed" class="glyph" />
+      <LessonGlyph :id="item.id" class="glyph">
+        <SubjectGlyph :subject="item.subject" hide-labels />
+      </LessonGlyph>
       <span v-if="!ready" class="stamp">{{ i18n.t('catalog.soon') }}</span>
       <span v-else class="play" aria-hidden="true">
         <svg viewBox="0 0 20 20"><path d="M7 5.5v9l7.5-4.5z" fill="currentColor" /></svg>
@@ -105,11 +108,11 @@ a.anim-card.framed:hover {
   line-height: 1.45;
 }
 .anim-card.framed .body > p {
-  font-size: clamp(12.5px, 1vw, 13.5px);
+  font-size: 14px;
   line-height: 1.6;
 }
 .anim-card.framed .tags {
-  font-size: 11.5px;
+  font-size: 12px;
 }
 .cover {
   position: relative;
@@ -124,12 +127,12 @@ a.anim-card.framed:hover {
   border-bottom: 1px solid var(--rule);
 }
 .glyph {
-  width: 42%;
+  width: 39%;
   max-width: 130px;
   transition: transform 0.6s var(--ease);
 }
 a.anim-card:hover .glyph {
-  transform: scale(1.06) rotate(-2deg);
+  transform: scale(1.06);
 }
 .play {
   position: absolute;
